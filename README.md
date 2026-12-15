@@ -6,10 +6,19 @@
 # Zudo Editor
 
 A typed DOM editor for Markdown or plain text. The ESM package
-`@takazudo/zudo-editor` is MIT licensed. This is the 0.1.0 bootstrap
-candidate. Registry installation depends on maintainer approval.
+`@takazudo/zudo-editor` is MIT licensed. The first public release targets 0.1.1.
 
 [Documentation](https://zudo-editor.zudolab.dev/) · [日本語](https://zudo-editor.zudolab.dev/ja/)
+
+## Install
+
+Check that `npm view @takazudo/zudo-editor@0.1.1 version` returns `0.1.1`
+after maintainer approval. Until then, use the local archive below.
+The registry placeholder `0.0.0-stage` does not contain the editor.
+
+```sh
+pnpm add @takazudo/zudo-editor@0.1.1 @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
+```
 
 ## Try a local archive
 
