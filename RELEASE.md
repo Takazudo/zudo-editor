@@ -1,19 +1,19 @@
 # Zudo Editor release rehearsal
 
-The owner selected MIT and public 0.1.0 for the bootstrap candidate.
-Registration and promotion require separate owner action. Do not set up
-trust yet. The public registry returned E404 at preparation time. This
-establishes absence of a public record, not permission to use the scope.
+The MIT bootstrap candidate was 0.1.0. Preserve that queue entry. The
+first public target is 0.1.1. The registry already has a 0.0.0-stage
+placeholder. Skip initial registration and verify queue and trust status
+with the maintainer before any submission.
 
 ## Rehearse
 
 Use a clean main checkout after the CI push run succeeds. In GitHub Actions
 select **Editor release rehearsal**, branch main, mode **dry-run**, the
-full 40-character current main commit and exactly 0.1.0. Leave rehearsal ID and digest
+full 40-character current main commit and exactly 0.1.1. Leave rehearsal ID and digest
 empty. The equivalent command from a synchronized checkout is
 
 ```sh
-gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run -f revision="$(git rev-parse HEAD)" -f version=0.1.0
+gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run -f revision="$(git rev-parse HEAD)" -f version=0.1.1
 ```
 
 The dispatch checks the current main SHA, the latest CI push result for it,
@@ -37,8 +37,7 @@ The candidate digest covers editor.tgz. The packer normalizes all staged files t
    2FA. Confirm license, version, release notes and public access.
    Protect main and the workflow against unauthorized
    edits and ref dispatches, including other branches. Require independent
-   review and CI. No protected environment or branch policy was configured
-   during preparation. Do not rely solely on a workflow filename to restrict
+   review and CI. Verify current protection before dispatch. Do not rely solely on a workflow filename to restrict
    the ref.
 2. Review and integrate the exact source change on canonical main before
    registration. Compare the approved archive with the main rehearsal and
@@ -136,6 +135,6 @@ setup and individual npm maintainer 2FA approval remain separate owner steps.
    Review bootstrap wording and version examples, run `pnpm check`, and open
    a normal source PR with the approved changes. Require review and green CI.
 5. After authorized merge and main CI, use **Rehearse** above with the
-   actual merged version in place of the bootstrap example. Only that
+   actual merged version in place of the example. Only that
    exact-main dry-run can supply the reviewed archive for a separately
    authorized protected stage. Promotion still requires maintainer 2FA.

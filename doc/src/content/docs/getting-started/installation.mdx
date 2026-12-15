@@ -1,11 +1,14 @@
 ---
 title: "Installation"
-description: "Build the 0.1.0 candidate from a checkout before installing it in your app."
+description: "Build the 0.1.1 candidate from a checkout before installing it in your app."
 sidebar_position: 1
 ---
 
 :::note[Registry]
-The public registry check on 2026-12-15 returned only `0.0.0-stage`. Use the archive below.
+The first public target is `0.1.1`. After maintainer approval, check that
+`npm view @takazudo/zudo-editor@0.1.1 version` returns `0.1.1`. Then replace
+`./editor.tgz` in the install command below with `@takazudo/zudo-editor@0.1.1`.
+Until then use the archive. The `0.0.0-stage` placeholder is not installable as an editor.
 :::
 
 In the [repository](https://github.com/Takazudo/zudo-editor) root use Node 24.19.0 and pnpm 12.26.0.

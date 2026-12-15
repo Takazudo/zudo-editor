@@ -10,7 +10,6 @@ on:
         description: Exact package version
         required: true
         type: string
-        default: '0.1.0'
       mode:
         description: Stage requires a separate approved release change
         type: choice
