@@ -41,9 +41,9 @@ it.each([
 });
 
 it("requires protected main and exact public metadata", () => {
-  const stage = { ...dispatch, version: release.version, mode: "publish", approved: record.digest };
-  expect(() => target(stage, release)).toThrow();
-  target({ ...stage, protectedRef: "true" }, release);
+  const publish = { ...dispatch, version: release.version, mode: "publish", approved: record.digest };
+  expect(() => target(publish, release)).toThrow();
+  target({ ...publish, protectedRef: "true" }, release);
   for (const patch of [{ name: "other" }, { repository: {} }, { publishConfig: {} }]) {
     expect(() => target(dispatch, { ...source, ...patch })).toThrow();
   }

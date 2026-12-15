@@ -571,7 +571,7 @@ packages:
 
   '@takazudo/zudo-editor@file:editor.tgz':
     resolution: {integrity: sha512-fMS3mHQU31z9yQNgANborNY/+8DyWjca7mPDtyXlNjs54ySySEKJ9pP4Yuj8T3ZE2W1lT7l5Z2n9NxvoSBQtng==, tarball: file:editor.tgz}
-    version: 0.1.1
+    version: 0.1.2
     peerDependencies:
       '@codemirror/commands': ^6.10.4
       '@codemirror/lang-markdown': ^6.5.0

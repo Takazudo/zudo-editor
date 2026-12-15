@@ -1,20 +1,22 @@
 ---
 name: l-make-release
-description: Inspect Zudo Editor release status, simulate a version bump, or prepare a separately approved release proposal. Use for /l-make-release and release planning.
+description: Inspect, rehearse or deliver a requested stable Zudo Editor release through protected Linux CI and npm trusted publishing.
 ---
 
-Read RELEASE.md (authority) and docs/development.md. Work from the repository
-root. Default to `node scripts/release-plan.mjs status`. Report branch, SHA,
-cleanliness, version, Unreleased notes and public registry state. Check open
-release PRs. A placeholder cannot establish the private queue state.
+Read RELEASE.md and docs/development.md. Follow RELEASE.md as authority.
+Start with `node scripts/release-plan.mjs status`, current main, open PRs,
+registry versions, latest and known staged versions. Report conflicts.
 
-For an explicit test, follow **Version proposals** in RELEASE.md. Use patch
-only as an example simulation. Report the inspected diff, SHA, archive hash,
-consumer results and final status. Never commit simulated output.
+Default to status. For tests run the disposable rehearsal and report its
+diff, hashes, both consumer results and clean status. Never ship simulated
+bytes. Respect explicit preparation-only or handoff boundaries.
 
-For a real proposal require owner selection, confirmed queue status, reviewed
-notes and fresh main. Use the Ubuntu CI proposal and a normal reviewed source
-PR. Stop on ambiguity or drift. Never infer merge or submission permission.
-Hand off the exact merged revision for a separate dry-run, archive review,
-protected staging and maintainer approval. Do not publish, promote, tag,
-create releases or change trust.
+For an explicit stable release request, carry the selected version through
+the reviewed source PR, required checks, authorized merge and exact-main
+dry-run. Inspect the downloaded archive and evidence. With matching bytes,
+green current main and configured trust, dispatch publish once as documented.
+No additional routine approval or npm stage is needed. Watch both jobs and
+verify public latest, integrity and provenance before reporting delivery.
+Stop on drift, permission failures or uncertainty. Reconcile read-only.
+Never retry an ambiguous publish, edit trust, move tags, create GitHub
+Releases or act on older staged candidates.

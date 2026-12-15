@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.2
+
 - Target the first public stable release with the typed editor, DOM-free
   document helper and the same five CodeMirror peers.
 - Publish verified Linux builds with provenance and set latest in the same
