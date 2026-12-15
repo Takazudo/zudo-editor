@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Close autocomplete and cancel pending queries on read-only activation, document switches and teardown.
+- Expose semantic fenced token classes and cancel pending fallback reads when editing becomes read-only.
+- Preserve editor DOM across document switches and support position restoration, Vim status, selection colors, diagnostic levels, heading levels, fenced highlighting, drop feedback and configurable hanging indent.
+
+- Add isolated document switches, observations, tracked ranges, Markdown context, diagnostics and input callbacks.
+- Add optional editing and Vim entries while keeping the five required peers.
+
 ## 0.1.2
 
 - Target the first public stable release with the typed editor, DOM-free

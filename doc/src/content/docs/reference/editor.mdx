@@ -21,3 +21,27 @@ Pass these booleans at creation or to `configure(patch)`. Only `wrap` defaults t
 ## Editor
 
 `getText()` returns LF text. Local changes call `onChange` with that text. `focus()` requests focus and `hasFocus()` returns a boolean. The host decides when to focus and save. Call `destroy()` to release the view, safely repeatable. See [editing methods](./selection.mdx).
+
+## Local candidate API
+
+See [switching documents](../guides/state.mdx). Use `onSelection` and `onFocusChange` to observe the primary selection and focus. Set CSS strings with `fontFamily`, `fontSize` and `lineHeight`.
+
+`trackRange({from,to}, className?)` tracks LF UTF-16 offsets. Its `get()` returns null after an edit touches either boundary or the interior, or after `dispose()`. Use `linkAt(offset)` to distinguish links, images, references and code. Enable `diagnostics` and call `setDiagnostics([{line:1,message:"Review"}])`. Both arguments to `reveal(line,column)` start at one.
+
+Return true from `onPaste(event)`, `onDrop(event,offset)` or `onContextMenu(event,offset)` to consume the event. Pointer offsets can be null. Set `commands` in descending priority with a key and boolean-returning run function. Composition skips commands and read-only requires `allowReadOnly`.
+
+Import `editingTools` from `@takazudo/zudo-editor/editing` and pass `tools: editingTools()` for `find()`, fenced languages, folding, completion and rectangular selection. Install the optional autocomplete, language-data and search peers. Import `vimMode` from `@takazudo/zudo-editor/vim` and pass `vim: vimMode(onSave)` for a per-editor save callback. Install the optional search and @replit/codemirror-vim peers.
+
+## Position and presentation
+
+The candidate keeps the root and editable element mounted. Use `switchDocument(id, text, {selection, scrollTop})` with LF UTF-16 boundaries and vertical CSS pixels. For Vim, `vimMode(onSave, onStatus)` reports the initial mode, visual variants and transitions. Detach sends null. Keep these callbacks observational.
+
+Use `selectionForeground` for all selected ranges and `hangingIndent: false` to disable hanging indent while keeping list commands. The exported `heading1` through `heading6` classes style lines when `tokenClasses` is enabled. Editing tools preserve fenced language colors. Writable editors show a drag caret.
+
+With `diagnostics` enabled, the gutter reserves space. Optional `severity` ranks error, warning (default), info and hint in that order. The marker shows the highest level. Its tooltip and accessible status include every message.
+
+## Fenced code and pending transfers
+
+In the local candidate, import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. Enable `tools: editingTools()` and `tokenClasses: true`. Style the comment, keyword, type, string and number classes supplied by each language. Use `other` for remaining highlighted tokens. For example, use `.sample .zudo-code-number` on a parent with class `sample`. Set colors for each theme. Selected text keeps its configured foreground.
+
+Entering read-only mode cancels pending fallback clipboard and file reads. Restoring write access allows new transfers. Hosts manage transfers they intercept.

@@ -78,9 +78,131 @@ editor.focus();
   argument for an ordinary edit. Formatting rejects invalid boundaries.
 - `undo()` and `redo()` report success. Local document changes notify onChange.
   `applyExternal(text)` synchronizes the same document silently, even when
-  read-only, mapping selection and preserving local history. Remount on
+  read-only, mapping selection and preserving local history. Use switchDocument on
   identity changes. Use `focus()`, `hasFocus()` and idempotent `destroy()`.
   The host owns persistence, focus policy, styling and removal of its parent.
 
 See [development and compatibility](https://github.com/Takazudo/zudo-editor/blob/main/docs/development.md) and
 [extension decisions](https://github.com/Takazudo/zudo-editor/blob/main/docs/architecture.md) in the repository.
+
+## Document sessions (local candidate)
+
+Pass an opaque `documentId` at creation. Call `switchDocument(id, text)`
+synchronously. The same ID (`Object.is`) applies a silent external update.
+A different ID starts fresh history and selection even for identical text,
+preserves editor settings, and aborts the old `editor.signal`. Capture that
+signal before async work and discard aborted results. The host still owns
+same-document conflicts, validation, persistence and UI.
+
+- `onSelection({anchor, head})` observes the main selection and
+  `onFocusChange(focused)` observes focus. Configure CSS strings
+  `fontFamily`, `fontSize` and `lineHeight` without resetting history.
+- `trackRange({from,to}, className?)` uses zero-based LF UTF-16 offsets.
+  Call `get()` on the returned handle for mapped offsets. It returns null
+  permanently after edits touching either endpoint or the interior,
+  disposal via `dispose()`, a document switch or destruction. Nonempty
+  ranges can carry a host CSS class. `linkAt(offset?)` inspects Markdown
+  syntax at the cursor or offset. Check kind before using raw destinations.
+- Enable `diagnostics: true`, then `setDiagnostics([{line:2,message:"Review"}])`.
+  Replace the list with [] to clear. `reveal(line,column)` scrolls to a
+  one-based line and UTF-16 column (default 1, bounded to the line).
+- Return true from `onPaste(event)`, `onDrop(event,offset)` or
+  `onContextMenu(event,offset)` to take over. Return false for normal
+  handling. A pointer outside the document can yield null. Keyboard menus
+  use the main cursor. Read files and clipboard data during the event.
+- Configure `commands: [{key:"Mod-k",priority:10,run:openDialog}]`.
+  Higher numbers run first, ties use array order. Return true to consume.
+  Composition skips commands. Read-only needs explicit `allowReadOnly`.
+
+## Optional imports (local candidate)
+
+For `/editing` install peers @codemirror/autocomplete@6.20.4,
+@codemirror/search@6.7.3 and @codemirror/language-data@6.5.2.
+For `/vim` install @replit/codemirror-vim@6.4.0 and @codemirror/search@6.7.3.
+These are additional to the five required peers. Import only what you use.
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+import { editingTools } from "@takazudo/zudo-editor/editing";
+import { vimMode } from "@takazudo/zudo-editor/vim";
+
+const editor = createEditor({
+  parent: document.body.appendChild(document.createElement("div")),
+  tools: editingTools(),
+  vim: vimMode(() => console.log(editor.getText())),
+});
+editor.find();
+```
+
+Editing tools enable search, folding, fenced languages, bracket pairing,
+indentation, completion, multiple and rectangular selections, active line
+and match highlighting. Without tools, find returns false. Vim handles keys
+before editor defaults. Each pane supplies its own :w callback. Read-only
+suspends Vim. Use `configure({vim:null})` to disable it.
+
+### Restore a draft in the local candidate
+
+```js
+editor.configure({
+  diagnostics: true,
+  hangingIndent: false,
+  selectionForeground: "#582000",
+  vim: vimMode(saveDraft, mode => renderMode(mode)),
+});
+editor.switchDocument("note-2", "# Title\nBody", {
+  selection: { anchor: 8, head: 12 },
+  scrollTop: 0,
+});
+editor.setDiagnostics([{ line: 2, severity: "info", message: "Check wording" }]);
+```
+
+Supply your own saveDraft and renderMode. The status callback runs during
+initialization and transitions. It receives normal, insert, replace, visual,
+visual-line or visual-block, and null on detach. Observe it without editing
+inside the callback. The editor keeps its root, scroll and editable elements
+while swapping document state. Reuse listeners on those elements. An omitted
+position starts a new document at zero. Supply LF UTF-16 character boundaries
+and a nonnegative vertical scroll offset in CSS pixels.
+
+With tokenClasses, style the exported heading1 through heading6 classes
+on heading lines alongside the generic heading spans. Editing tools retain
+embedded language colors. selectionForeground colors all selected text.
+Set it to an empty string to restore defaults. Disabling hangingIndent
+keeps list keyboard behavior. Writable editors show a drag insertion caret.
+
+The diagnostics lane stays reserved while enabled. On a shared line, error
+precedes warning, info and hint. Omitted severity ranks as warning. The
+highest level sets data-severity on the marker. The tooltip and accessible
+status retain all messages. The host chooses colors, localized messages,
+status UI, document IDs, saved positions and file acceptance.
+
+### Style fenced code in the local candidate
+
+Import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. With
+`tools: editingTools()` and `tokenClasses: true`, supported language parsers
+add the following classes alongside their default highlighting. Apply
+`sample` and the theme to your own editor parent. Choose colors for the
+actual background. This example uses white and #202124.
+
+```css
+.sample { --comment: #33554d; --keyword: #763000; --type: #273f80; --string: #862340; --number: #265417; --other: #263042; }
+.sample.dark { --comment: #addace; --keyword: #ffd199; --type: #b9ccff; --string: #ffc3cc; --number: #bbf593; --other: #dde6fa; }
+.sample .zudo-code-comment { color: var(--comment); }
+.sample .zudo-code-keyword { color: var(--keyword); }
+.sample .zudo-code-type { color: var(--type); }
+.sample .zudo-code-string { color: var(--string); }
+.sample .zudo-code-number { color: var(--number); }
+.sample .zudo-code-other { color: var(--other); }
+```
+
+The keys are comment, keyword, type, string, number and other. Use other
+for remaining highlighted tokens such as variable definitions. Available
+roles depend on the language. Selection foreground takes precedence.
+Entering read-only mode cancels pending fallback clipboard and file reads,
+even if editing resumes immediately. Host-handled transfers remain the
+host's responsibility.
+
+Editing tools close autocomplete synchronously when switching documents,
+entering read-only mode or destroying the editor. Pending suggestions are
+discarded. After unlocking, type or press Ctrl-Space for new suggestions.
+Read-only mode still allows navigation, selection and silent external updates.

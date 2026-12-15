@@ -1,6 +1,6 @@
 ---
 title: "設定変更と同期"
-description: "文書 ID ごとにエディターを作成します。"
+description: "文書 ID を安全に切り替えます。"
 sidebar_position: 2
 ---
 
@@ -29,4 +29,12 @@ function receive(next) {
 }
 ```
 
-この例では新しい親要素を使います。別の文書に切り替えるときは古いインスタンスを破棄し、履歴やコールバックが混ざらないようにします。
+## 文書の切り替え
+
+ローカルの候補版では、作成時に任意の識別子を `documentId` に指定できます。識別子が変わると、本文が同じでも履歴、選択範囲、マーカーが同期的にリセットされます。同じ識別子なら保存通知なしで同期します。非同期処理の開始前にシグナルを取得し、中止されたら結果を破棄してください。
+
+```js
+const signal = field.signal;
+field.switchDocument("second", "Draft");
+console.log(signal.aborted);
+```

@@ -21,3 +21,27 @@ sidebar_position: 1
 ## Editor
 
 `getText()` は LF の文字列を返し、ローカルで変更するとその値が `onChange` に渡ります。`focus()` でフォーカスを移し、`hasFocus()` で有無を確認します。フォーカスや保存のタイミングはアプリが決めます。`destroy()` はビューを解放し、繰り返し呼べます。[編集メソッド](./selection.mdx)も参照してください。
+
+## ローカル候補版の API
+
+[文書の切り替え](../guides/state.mdx)も参照してください。`onSelection` と `onFocusChange` で主選択範囲とフォーカスを監視します。`fontFamily`、`fontSize`、`lineHeight` は CSS の文字列で指定します。
+
+`trackRange({from,to}, className?)` は LF 正規化後の UTF-16 位置を追跡します。両端のいずれかや内部に編集が及ぶと、または `dispose()` を呼ぶと、`get()` は null を返します。`linkAt(offset)` はリンク、画像、参照、コードを区別します。`diagnostics` を有効にして `setDiagnostics([{line:1,message:"Review"}])` を呼びます。`reveal(line,column)` の行と列は 1 から数えます。
+
+`onPaste(event)`、`onDrop(event,offset)`、`onContextMenu(event,offset)` で true を返すと既定の動作を止めます。ポインターの位置は null の場合があります。`commands` にキーと真偽値を返す run 関数を指定します。優先度の高い順に実行し、変換中は実行しません。読み取り専用時は `allowReadOnly` が必要です。
+
+`@takazudo/zudo-editor/editing` から `editingTools` を読み込み、`tools: editingTools()` を指定すると、`find()`、コードブロックの言語認識、折り畳み、補完、矩形選択が使えます。追加のピア依存は autocomplete、language-data、search です。`@takazudo/zudo-editor/vim` から `vimMode` を読み込み、`vim: vimMode(onSave)` でエディターごとに保存処理を指定できます。追加のピア依存は search と @replit/codemirror-vim です。
+
+## 位置と表示
+
+候補版ではルート要素と編集要素を維持します。`switchDocument(id, text, {selection, scrollTop})` で LF 正規化後の UTF-16 文字境界と縦方向の CSS ピクセル数を指定できます。`vimMode(onSave, onStatus)` は初期モード、ビジュアルモードの種類と遷移を通知し、解除時には null を渡します。通知中の編集は避けてください。
+
+`selectionForeground` はすべての選択範囲の文字色を指定します。`hangingIndent: false` はリストのキー操作を維持してぶら下げインデントを無効にします。`tokenClasses` を有効にすると、公開されている `heading1` から `heading6` のクラスで見出し行を装飾できます。編集ツールはコードブロック内の言語別の色を維持します。編集可能な場合はドラッグ先にカーソルを表示します。
+
+`diagnostics` を有効にするとガターの幅を確保します。任意の `severity` の優先順位は error、warning（既定）、info、hint の順です。マーカーは最上位のレベルを示し、ツールチップと支援技術向けのステータスには全メッセージを含めます。
+
+## コードブロックと処理中の転送
+
+ローカル候補版では、`@takazudo/zudo-editor/editing` から `fencedTokenClasses` を読み込み、`tools: editingTools()` と `tokenClasses: true` を指定します。言語に応じて comment、keyword、type、string、number のクラスが付きます。それ以外の強調されたトークンには `other` を使います。例えば親要素のクラスが `sample` なら、`.sample .zudo-code-number` で数値の色をテーマごとに指定できます。選択中は選択範囲の文字色が優先されます。
+
+読み取り専用に切り替えると、エディターが処理中の貼り付けやファイルの読み込みは中止されます。編集を再開すると新たに転送できます。アプリ側で引き受けた転送はアプリ側で管理してください。

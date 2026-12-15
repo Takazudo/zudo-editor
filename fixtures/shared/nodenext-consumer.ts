@@ -1,5 +1,6 @@
 // Compiles the public declarations under strict Node ESM resolution.
 import { createEditor, type Editor, type EditorOptions, type Selection } from "@takazudo/zudo-editor";
+import { fencedTokenClasses } from "@takazudo/zudo-editor/editing";
 import { computeMinimalContentChange, type MinimalContentChange } from "@takazudo/zudo-editor/document";
 
 export function mount(options: EditorOptions): Editor {
@@ -10,3 +11,6 @@ export function mount(options: EditorOptions): Editor {
   void change;
   return editor;
 }
+
+export const codeStyles: Record<"comment" | "keyword" | "type" | "string" | "number" | "other", string> =
+  fencedTokenClasses;

@@ -9,6 +9,7 @@
 // Requires network access to the npm registry. Set ZUDO_EDITOR_CHROMIUM or
 // ZUDO_EDITOR_WEBKIT to a browser executable when the installed Playwright revision is
 // unavailable.
+import { optionalBrowser } from "./optional-browser.mjs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
@@ -441,6 +442,9 @@ const matrix = createMatrix(consumers, browsers);
 log(`requested matrix: ${matrix.requested.map(({ consumer, browser }) => `${consumer} x ${browser}`).join(", ")}`);
 const report = { started: started.toISOString(), node: process.version, work, request: { consumers, browsers, tarball: existingTarball ?? null }, candidate: candidate && { ...candidate, inspection: { errors: candidate.inspection.errors } }, consumers: [], faults: undefined };
 if (candidate) {
+  if (browsers.includes("chromium")) {
+    await step("optional tools in Chromium", () => optionalBrowser(candidate.tarball, join(work, "optional")));
+  }
   report.faults = await packagingFaults(candidate, work);
   await executeMatrix({
     matrix,

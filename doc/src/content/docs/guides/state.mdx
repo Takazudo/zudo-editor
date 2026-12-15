@@ -1,6 +1,6 @@
 ---
 title: "Configuration and synchronization"
-description: "Keep one editor per document identity."
+description: "Switch document identity safely."
 sidebar_position: 2
 ---
 
@@ -29,4 +29,12 @@ function receive(next) {
 }
 ```
 
-Use a fresh parent for this snippet. When switching records, destroy the old instance so undo and callbacks cannot cross records.
+## Switch documents
+
+With a local candidate archive, set an opaque `documentId` at creation. A different identity resets undo, selection and markers synchronously even for identical text. The same identity uses silent synchronization. Capture the signal before async work and discard results after cancellation.
+
+```js
+const signal = field.signal;
+field.switchDocument("second", "Draft");
+console.log(signal.aborted);
+```

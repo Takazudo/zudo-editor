@@ -11,9 +11,7 @@ function mount(options: Omit<Parameters<typeof createEditor>[0], "parent"> = {})
   mounted.add(editor);
   const content = parent.querySelector<HTMLElement>(".cm-content")!;
   function key(key: string, shiftKey = false) {
-    content.dispatchEvent(
-      new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
-    );
+    content.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
   }
   return { editor, parent, content, onChange, key };
 }
@@ -168,5 +166,155 @@ describe("createEditor in a plain DOM host", () => {
       expect(parent.childElementCount).toBe(0);
     }
     expect(onChange.mock.calls).toEqual([["0"], ["1"], ["2"]]);
+  });
+});
+
+describe("document sessions", () => {
+  it("isolates same-body switches, even when returning to an earlier id", () => {
+    const id = {};
+    const { editor, onChange } = mount({ documentId: id, text: "one" });
+    editor.insert("!");
+    const first = editor.signal;
+    const handle = editor.trackRange({ from: 1, to: 4 });
+    editor.switchDocument(id, "!one");
+    expect(editor.signal).toBe(first);
+    editor.switchDocument({}, "!one");
+    expect(first.aborted).toBe(true);
+    expect(handle.get()).toBeNull();
+    expect(editor.undo()).toBe(false);
+    expect(editor.getSelection()).toEqual({ anchor: 0, head: 0 });
+    editor.switchDocument(id, "one");
+    expect(editor.signal).not.toBe(first);
+    expect(onChange.mock.calls).toEqual([["!one"]]);
+    const last = editor.signal;
+    editor.destroy();
+    expect(last.aborted).toBe(true);
+  });
+  it("maps LF ranges and permanently removes touched markers", () => {
+    const { editor, parent } = mount({ text: "a\r\n😀abc", diagnostics: true });
+    const handle = editor.trackRange({ from: 2, to: 4 }, "pending");
+    expect(parent.querySelector(".pending")?.textContent).toBe("😀");
+    editor.setDiagnostics([{ line: 2, message: "Review" }]);
+    expect(parent.querySelector('[title="Review"]')).toBeTruthy();
+    editor.applyExternal("ab\n😀abc");
+    expect(handle.get()).toEqual({ from: 3, to: 5 });
+    editor.replace(5, 5, "!");
+    expect(handle.get()).toBeNull();
+    expect(parent.querySelector(".pending")).toBeNull();
+    editor.undo();
+    expect(handle.get()).toBeNull();
+    editor.reveal(2, 3);
+    expect(editor.getSelection().head).toBe(5);
+    expect(() => editor.trackRange({ from: 4, to: 5 })).toThrow(RangeError);
+  });
+  it("classifies parsed Markdown", () => {
+    const text = "[name](a) ![image](b) [ref][key] `[code](c)`\n\n~~~js\n[inside](x)\n~~~";
+    const { editor } = mount({ text });
+    for (const [word, kind] of Object.entries({
+      name: "link",
+      image: "image",
+      ref: "reference",
+      code: "code",
+      inside: "code",
+    }))
+      expect(editor.linkAt(text.indexOf(word) + 1)?.kind).toBe(kind);
+    expect(editor.linkAt(2)?.destination).toBe("a");
+  });
+  it("supports priority, fallback and composition guards", () => {
+    const run = vi.fn(() => true);
+    const { editor, key, content } = mount({
+      commands: [
+        { key: "F2", run },
+        { key: "F2", priority: 5, run: () => false },
+      ],
+    });
+    key("F2");
+    content.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", isComposing: true, bubbles: true }));
+    editor.configure({ readOnly: true });
+    key("F2");
+    expect(run).toHaveBeenCalledTimes(1);
+    editor.configure({ commands: [{ key: "F2", run, allowReadOnly: true }] });
+    key("F2");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("portable presentation and state", () => {
+  it("retains listeners, validates requested positions and isolates history", () => {
+    const { content, editor, parent, key } = mount({ text: "first" });
+    const listener = vi.fn();
+    content.addEventListener("keydown", listener);
+    editor.insert("!");
+    editor.switchDocument("second", "😀\r\nabc", { selection: { anchor: 5, head: 3 }, scrollTop: 0 });
+    expect(parent.querySelector(".cm-content")).toBe(content);
+    expect(editor.getSelection()).toEqual({ anchor: 5, head: 3 });
+    expect(editor.undo()).toBe(false);
+    expect(() => editor.switchDocument("third", "😀", { selection: { anchor: 1, head: 1 } })).toThrow(
+      RangeError,
+    );
+    expect(editor.getText()).toBe("😀\nabc");
+    editor.switchDocument("last", "ok");
+    key("F2");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+  it("reserves diagnostics and sorts identical labels by severity", () => {
+    const { editor, parent } = mount({ text: "one\ntwo", diagnostics: true });
+    expect(parent.querySelector(".zudo-diagnostics .cm-gutterElement")).toBeTruthy();
+    editor.setDiagnostics([
+      { line: 1, message: "Check", severity: "info" },
+      { line: 1, message: "Check", severity: "error" },
+      { line: 2, message: "Check", severity: "warning" },
+    ]);
+    expect(parent.querySelector("[data-severity=error]")?.getAttribute("aria-label")).toBe(
+      "error: Check\ninfo: Check",
+    );
+    expect(parent.querySelector("[data-severity=warning]")).toBeTruthy();
+    expect(parent.querySelector("[role=status]")?.textContent).toContain("info: Check");
+  });
+  it("opts out of hanging indent without losing continuation", () => {
+    const { editor, content, key } = mount({ text: "- entry", hangingIndent: false });
+    expect(content.querySelector(".cm-list-hanging-indent")).toBeNull();
+    editor.setSelection({ anchor: 7, head: 7 });
+    key("Enter");
+    expect(editor.getText()).toBe("- entry\n- ");
+  });
+  it("distinguishes all heading levels alongside generic classes", () => {
+    const { content } = mount({
+      text: Array.from({ length: 6 }, (_, i) => "#".repeat(i + 1) + " Sample").join("\n"),
+      tokenClasses: true,
+    });
+    for (let level = 1; level <= 6; level++)
+      expect(content.querySelector(".zudo-md-heading" + level)).toBeTruthy();
+  });
+});
+
+describe("pending clipboard permissions", () => {
+  it("discards a captured paste across a read-only interval without aborting the document", () => {
+    const { editor, parent, content, onChange } = mount({ text: "Draft" });
+    const signal = editor.signal;
+    content.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
+    const pending = parent.querySelector("textarea")!;
+    pending.value = "late";
+    editor.configure({ readOnly: true });
+    editor.configure({ readOnly: false });
+    expect(pending.isConnected).toBe(false);
+    expect(editor.signal).toBe(signal);
+    expect(signal.aborted).toBe(false);
+    expect(editor.getText()).toBe("Draft");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("preserves interception and ignores a permission change inside a declining handler", () => {
+    let editor: ReturnType<typeof createEditor>;
+    const onPaste = vi.fn(() => {
+      editor.configure({ readOnly: true });
+      editor.configure({ readOnly: false });
+      return false;
+    });
+    const pane = mount({ onPaste });
+    editor = pane.editor;
+    pane.content.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
+    expect(onPaste).toHaveBeenCalledTimes(1);
+    expect(pane.parent.querySelector("textarea")).toBeNull();
   });
 });
