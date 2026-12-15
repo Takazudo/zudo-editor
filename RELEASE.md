@@ -96,3 +96,46 @@ promoted regression pin the last good consumer version and follow the
 See [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/),
 [staged publishing](https://docs.npmjs.com/staged-publishing/) and
 [GitHub's package creation announcement](https://blog.github.com/changelog/2026-10-02-npm-staged-publishing-now-supports-creating-new-packages/).
+
+## Version proposals
+
+The shared `l-make-release` skill follows this section. All builds, version
+preparation, archive checks and stage submission run on GitHub-hosted Ubuntu.
+There are no native carriers or Mac prerequisites. One-time trusted publisher
+setup and individual npm maintainer 2FA approval remain separate owner steps.
+
+1. Inspect current main, open release PRs, CHANGELOG.md and the public registry
+   (`npm view @takazudo/zudo-editor versions dist-tags --json`). Treat lookup
+   errors as unknown. A public 0.0.0-stage placeholder does not identify a
+   queued version. Before real preparation have the maintainer verify the
+   queue, rule out reuse and explicitly select a version under the
+   [version policy](docs/development.md#change-and-release-policy).
+2. Every PR runs CI on the proposed merge revision. It simulates a patch in
+   a disposable clone, using synthetic notes only when Unreleased is empty.
+   The log records the diff, SHA-256 and both packed Chromium checks.
+   To repeat on Linux after development setup, use the clean status output
+   to supply the expected revision and base.
+
+   ```sh
+   node scripts/release-plan.mjs status
+   node scripts/release-plan.mjs rehearse "$revision" "$base" patch
+   ```
+
+3. For a separately authorized proposal, first land reviewed Unreleased
+   notes. In Actions select **CI → Run workflow**, main, its full SHA,
+   current version and `patch`, `minor`, `major` or an increasing stable X.Y.Z.
+   This runs `propose` and requires real notes. Review the three-day
+   proposal-RUN-ATTEMPT artifact against the logged patch digest and SHA.
+   Discard it if main moved. Only the manifest, changelog and two local
+   tarball versions in fixture locks should change. PR simulations are
+   test evidence only. Neither path pushes or grants submission authority.
+4. On a fresh topic branch at that SHA in a hosted Linux workspace, inspect
+   the patch, run `git apply --check proposal.patch` then `git apply proposal.patch`
+   (keep the patch outside the checkout). Alternatively generate the same
+   edits with `node scripts/release-plan.mjs prepare "$revision" "$base" "$choice"`.
+   Review bootstrap wording and version examples, run `pnpm check`, and open
+   a normal source PR with the approved changes. Require review and green CI.
+5. After authorized merge and main CI, use **Rehearse** above with the
+   actual merged version in place of the bootstrap example. Only that
+   exact-main dry-run can supply the reviewed archive for a separately
+   authorized protected stage. Promotion still requires maintainer 2FA.
