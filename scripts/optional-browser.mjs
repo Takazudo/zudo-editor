@@ -38,9 +38,13 @@ async function completionChecks(page) {
     return document.querySelector('[role="listbox"]') === null;
   });
   assert.equal(closed, true);
+  await page.evaluate(() => panes[0].focus());
+  assert.ok(await page.evaluate(() => panes[0].hasFocus()));
   await page.keyboard.press("Control+Space");
   await page.waitForTimeout(200);
   assert.equal(await menu.count(), 0);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.evaluate(() => panes[0].getSelection().head), 4);
   assert.deepEqual(
     await page.evaluate(() => {
       const e = panes[0];

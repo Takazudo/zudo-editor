@@ -43,14 +43,20 @@ function delayed() {
   return { start, onChange, calls };
 }
 
-it.each(["permission", "document", "destroy"])(
+it.each(["permission", "document", "destroy", "dismissed"])(
   "aborts a pending query on %s and discards late results",
   async (transition) => {
     const { start, onChange, calls } = delayed();
     const old = await start();
     const view = old.context.view!;
     expect(completionStatus(view.state)).toBe("pending");
-    if (transition === "permission") {
+    if (transition === "dismissed") {
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      expect(completionStatus(view.state)).toBeNull();
+      editor.switchDocument("next", "");
+    } else if (transition === "permission") {
       editor.configure({ readOnly: true });
       editor.configure({ readOnly: false });
     } else if (transition === "document") editor.switchDocument("other", "");

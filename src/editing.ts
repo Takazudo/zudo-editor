@@ -1,6 +1,5 @@
 import {
   closeCompletion,
-  completionStatus,
   currentCompletions,
   pickedCompletion,
   autocompletion,
@@ -83,12 +82,11 @@ export function editingTools(): EditingTools {
       // or activation bindings while editing is disabled.
       disabled: autocompletion({ override: [], defaultKeymap: false }),
       close(view) {
-        const pending = completionStatus(view.state) === "pending";
+        if (view.state.readOnly) return;
         closeCompletion(view);
-        // Closing hides the menu and cancels debounce. An explicit selection
-        // reset also aborts running source contexts before state is replaced.
-        if (pending)
-          view.dispatch({ selection: view.state.selection, annotations: Transaction.addToHistory.of(false) });
+        // Escape can hide the menu while a source is still running. Reset
+        // queries even in that case, keeping the exact selection and history.
+        view.dispatch({ selection: view.state.selection, annotations: Transaction.addToHistory.of(false) });
       },
     },
     extensions: [
