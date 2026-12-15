@@ -1,4 +1,12 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import {
+  closeCompletion,
+  completionStatus,
+  currentCompletions,
+  pickedCompletion,
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+} from "@codemirror/autocomplete";
 import { languages } from "@codemirror/language-data";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import {
@@ -9,7 +17,7 @@ import {
   defaultHighlightStyle,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Transaction } from "@codemirror/state";
 import {
   keymap,
   drawSelection,
@@ -69,13 +77,35 @@ export function editingTools(): EditingTools {
       },
     }),
     find: openSearchPanel,
+    completion: {
+      enabled: autocompletion(),
+      // Keep completion state mounted for scheduled work, with no sources
+      // or activation bindings while editing is disabled.
+      disabled: autocompletion({ override: [], defaultKeymap: false }),
+      close(view) {
+        const pending = completionStatus(view.state) === "pending";
+        closeCompletion(view);
+        // Closing hides the menu and cancels debounce. An explicit selection
+        // reset also aborts running source contexts before state is replaced.
+        if (pending)
+          view.dispatch({ selection: view.state.selection, annotations: Transaction.addToHistory.of(false) });
+      },
+    },
     extensions: [
       search(),
       highlightSelectionMatches(),
       bracketMatching(),
       closeBrackets(),
       indentOnInput(),
-      autocompletion(),
+      EditorState.transactionFilter.of((tr) => {
+        if (!tr.docChanged) return tr;
+        const picked = tr.annotation(pickedCompletion);
+        if (!picked && !tr.isUserEvent("input.complete")) return tr;
+        if (tr.startState.readOnly) return [];
+        // Picked options must still belong to the current menu. Some language
+        // commands (e.g. tag closing) mark edits without picking an option.
+        return picked && !currentCompletions(tr.startState).includes(picked) ? [] : tr;
+      }),
       foldGutter(),
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
       EditorState.allowMultipleSelections.of(true),

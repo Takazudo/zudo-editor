@@ -42,6 +42,7 @@ export function applySameDocument(
 }
 
 type Tools = {
+  completion?: { enabled: Extension; disabled: Extension; close: (view: EditorView) => void };
   fencedHighlight?: Extension;
   extensions: Extension;
   languages?: NonNullable<Parameters<typeof markdown>[0]>["codeLanguages"];

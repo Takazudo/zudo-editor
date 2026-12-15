@@ -18,6 +18,67 @@ function contrast(a, b) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+async function completionChecks(page) {
+  const menu = page.getByRole("listbox");
+  const button = menu.getByRole("option").filter({ hasText: "button" }).first();
+  async function suggest(id) {
+    await page.evaluate((id) => {
+      const e = panes[0];
+      e.switchDocument(id, "");
+      e.focus();
+    }, id);
+    await page.keyboard.type("<butt");
+    await button.waitFor({ timeout: 3000 });
+  }
+  await suggest("lock");
+  const closed = await page.evaluate(() => {
+    const e = panes[0];
+    changes.length = 0;
+    e.configure({ readOnly: true });
+    return document.querySelector('[role="listbox"]') === null;
+  });
+  assert.equal(closed, true);
+  await page.keyboard.press("Control+Space");
+  await page.waitForTimeout(200);
+  assert.equal(await menu.count(), 0);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const e = panes[0];
+      e.applyExternal("host text");
+      e.setSelection({ anchor: 4, head: 1 });
+      return [e.getText(), e.getSelection(), changes];
+    }),
+    ["host text", { anchor: 4, head: 1 }, []],
+  );
+  await page.evaluate(() => {
+    const e = panes[0];
+    e.applyExternal("");
+    e.configure({ readOnly: false });
+    e.focus();
+  });
+  await page.keyboard.type("<butt");
+  await button.waitFor({ timeout: 3000 });
+  // Wait through the menu's initial keyboard interaction delay.
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => panes[0].getText()), "<button");
+  await suggest("mouse");
+  await button.click();
+  assert.equal(await page.evaluate(() => panes[0].getText()), "<button");
+  await suggest("switch");
+  await page.evaluate(() => panes[0].switchDocument("replacement", "<butt"));
+  assert.equal(await menu.count(), 0);
+  await page.evaluate(() => {
+    const e = panes[0];
+    e.setSelection({ anchor: 5, head: 5 });
+    e.focus();
+  });
+  await page.keyboard.press("Control+Space");
+  await button.waitFor({ timeout: 3000 });
+  await page.keyboard.press("Escape");
+  assert.equal(await menu.count(), 0);
+}
+
 export async function optionalBrowser(tarball, root) {
   const modules = join(root, "node_modules");
   await mkdir(join(modules, "@takazudo"), { recursive: true });
@@ -267,6 +328,7 @@ export async function optionalBrowser(tarball, root) {
     await page.evaluate(() => {
       panes[0].configure({ vim: null });
     });
+    await completionChecks(page);
     // Only public classes and a host-owned container participate in styling.
     await page.evaluate(() => {
       const parent = document.querySelector("section");

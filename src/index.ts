@@ -233,6 +233,7 @@ function settings(
   }: EditorConfig,
   tracker: ReturnType<typeof tracking>,
   markdown: boolean,
+  completion: ReturnType<typeof resolve>["completion"],
 ) {
   const bindings = [...commands].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   const style = document.createElement("span").style;
@@ -250,6 +251,7 @@ function settings(
       ),
     ),
     readOnly ? [] : resolve(vim ?? undefined).extensions,
+    completion ? (readOnly ? completion.disabled : completion.enabled) : [],
     diagnostics ? tracker.diagnostics : [],
     markdown && hangingIndent ? listHangingIndent() : [],
     selectionForeground ? selectedText() : [],
@@ -327,7 +329,7 @@ export function createEditor({
         Prec.highest(handlers),
         transfers.plugin,
         tracker.plugin,
-        scope.of(settings(config, tracker, useMarkdown)),
+        scope.of(settings(config, tracker, useMarkdown, extras.completion)),
         history(),
         language,
         extras.extensions,
@@ -395,6 +397,7 @@ export function createEditor({
         applyExternal(body);
         if (selection) view.dispatch({ selection });
       } else {
+        extras.completion?.close(view);
         const previous = generation;
         tracker.marks.clear();
         tracker = tracking();
@@ -481,7 +484,9 @@ export function createEditor({
     configure(patch: EditorConfig) {
       if (destroyed) return;
       const next = { ...config, ...patch };
-      view.dispatch({ effects: scope.reconfigure(settings(next, tracker, useMarkdown)) });
+      const effects = scope.reconfigure(settings(next, tracker, useMarkdown, extras.completion));
+      if (next.readOnly && !view.state.readOnly) extras.completion?.close(view);
+      view.dispatch({ effects });
       config = next;
     },
     undo: () => editable() && undo(view),
@@ -493,6 +498,7 @@ export function createEditor({
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      extras.completion?.close(view);
       tracker.marks.clear();
       generation.abort();
       view.destroy();

@@ -201,3 +201,8 @@ roles depend on the language. Selection foreground takes precedence.
 Entering read-only mode cancels pending fallback clipboard and file reads,
 even if editing resumes immediately. Host-handled transfers remain the
 host's responsibility.
+
+Editing tools close autocomplete synchronously when switching documents,
+entering read-only mode or destroying the editor. Pending suggestions are
+discarded. After unlocking, type or press Ctrl-Space for new suggestions.
+Read-only mode still allows navigation, selection and silent external updates.
