@@ -276,14 +276,18 @@ export function dropFiles(view: EditorView, event: DragEvent, signal: AbortSigna
 
 // Browsers without clipboardData paste into a temporary native control.
 // Keep its focus and pending read scoped to this plugin's lifetime.
-export function clipboardFallback(onPaste?: (event: ClipboardEvent) => boolean) {
-  return ViewPlugin.define((view) => {
+export function textTransfers(onPaste?: (event: ClipboardEvent) => boolean) {
+  // Snapshot before calling a host handler. A transient read-only interval
+  // invalidates the transfer even if the same document is editable again.
+  let permission = new AbortController();
+  const plugin = ViewPlugin.define((view) => {
     let cancel = () => {};
     function capture(event: ClipboardEvent) {
       if (event.clipboardData || event.defaultPrevented || !view.contentDOM.contains(event.target as Node))
         return;
       event.stopImmediatePropagation();
-      if (view.state.readOnly || (!view.compositionStarted && onPaste?.(event)) || !active) {
+      const { signal } = permission;
+      if (view.state.readOnly || (!view.compositionStarted && onPaste?.(event)) || signal.aborted) {
         event.preventDefault();
         return;
       }
@@ -297,7 +301,7 @@ export function clipboardFallback(onPaste?: (event: ClipboardEvent) => boolean) 
         const focused = target.ownerDocument.activeElement === target;
         cancel();
         if (focused) view.focus();
-        if (active && value && view.state.doc === doc && !view.state.readOnly) {
+        if (!signal.aborted && value && view.state.doc === doc && !view.state.readOnly) {
           view.dispatch(view.state.replaceSelection(value), {
             userEvent: "input.paste",
             scrollIntoView: true,
@@ -311,14 +315,26 @@ export function clipboardFallback(onPaste?: (event: ClipboardEvent) => boolean) 
       };
       target.focus();
     }
-    let active = true;
     view.dom.addEventListener("paste", capture, true);
     return {
+      update({ startState, state }: ViewUpdate) {
+        if (!startState.readOnly && state.readOnly) {
+          permission.abort();
+          cancel();
+          permission = new AbortController();
+        }
+      },
       destroy() {
-        active = false;
+        permission.abort();
         view.dom.removeEventListener("paste", capture, true);
         cancel();
       },
     };
   });
+  return {
+    plugin,
+    get signal() {
+      return permission.signal;
+    },
+  };
 }

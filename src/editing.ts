@@ -22,6 +22,23 @@ import {
 import { register } from "./internal/index.js";
 import type { EditingTools } from "./index.js";
 
+/** Semantic classes for embedded languages when tokenClasses is enabled. */
+export const fencedTokenClasses = {
+  comment: "zudo-code-comment",
+  keyword: "zudo-code-keyword",
+  type: "zudo-code-type",
+  string: "zudo-code-string",
+  number: "zudo-code-number",
+} as const;
+
+const roles = new Map<string, string>([
+  ["comment", fencedTokenClasses.comment],
+  ["keyword", fencedTokenClasses.keyword],
+  ["typeName", fencedTokenClasses.type],
+  ["string", fencedTokenClasses.string],
+  ["number", fencedTokenClasses.number],
+]);
+
 export function editingTools(): EditingTools {
   return register({} as EditingTools, {
     languages,
@@ -29,7 +46,22 @@ export function editingTools(): EditingTools {
     // Restore it only inside embedded language trees.
     fencedHighlight: syntaxHighlighting({
       scope: (node) => node.name !== "Document",
-      style: (tags) => defaultHighlightStyle.style(tags),
+      style(tags) {
+        const classes = new Set<string>();
+        const fallback = defaultHighlightStyle.style(tags);
+        if (fallback) classes.add(fallback);
+        for (const tag of tags) {
+          // The tag set includes more general parents such as number for integer.
+          for (const parent of tag.set) {
+            const role = roles.get(String(parent));
+            if (role) {
+              classes.add(role);
+              break;
+            }
+          }
+        }
+        return classes.size ? [...classes].join(" ") : null;
+      },
     }),
     find: openSearchPanel,
     extensions: [

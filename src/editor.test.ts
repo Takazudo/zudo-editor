@@ -287,3 +287,34 @@ describe("portable presentation and state", () => {
       expect(content.querySelector(".zudo-md-heading" + level)).toBeTruthy();
   });
 });
+
+describe("pending clipboard permissions", () => {
+  it("discards a captured paste across a read-only interval without aborting the document", () => {
+    const { editor, parent, content, onChange } = mount({ text: "Draft" });
+    const signal = editor.signal;
+    content.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
+    const pending = parent.querySelector("textarea")!;
+    pending.value = "late";
+    editor.configure({ readOnly: true });
+    editor.configure({ readOnly: false });
+    expect(pending.isConnected).toBe(false);
+    expect(editor.signal).toBe(signal);
+    expect(signal.aborted).toBe(false);
+    expect(editor.getText()).toBe("Draft");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("preserves interception and ignores a permission change inside a declining handler", () => {
+    let editor: ReturnType<typeof createEditor>;
+    const onPaste = vi.fn(() => {
+      editor.configure({ readOnly: true });
+      editor.configure({ readOnly: false });
+      return false;
+    });
+    const pane = mount({ onPaste });
+    editor = pane.editor;
+    pane.content.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
+    expect(onPaste).toHaveBeenCalledTimes(1);
+    expect(pane.parent.querySelector("textarea")).toBeNull();
+  });
+});

@@ -39,3 +39,9 @@ sidebar_position: 1
 `selectionForeground` はすべての選択範囲の文字色を指定します。`hangingIndent: false` はリストのキー操作を維持してぶら下げインデントを無効にします。`tokenClasses` を有効にすると、公開されている `heading1` から `heading6` のクラスで見出し行を装飾できます。編集ツールはコードブロック内の言語別の色を維持します。編集可能な場合はドラッグ先にカーソルを表示します。
 
 `diagnostics` を有効にするとガターの幅を確保します。任意の `severity` の優先順位は error、warning（既定）、info、hint の順です。マーカーは最上位のレベルを示し、ツールチップと支援技術向けのステータスには全メッセージを含めます。
+
+## コードブロックと処理中の転送
+
+ローカル候補版では、`@takazudo/zudo-editor/editing` から `fencedTokenClasses` を読み込み、`tools: editingTools()` と `tokenClasses: true` を指定します。言語に応じて comment、keyword、type、string、number のクラスが付きます。例えば親要素のクラスが `sample` なら、`.sample .zudo-code-number` で数値の色をテーマごとに指定できます。選択中は選択範囲の文字色が優先されます。
+
+読み取り専用に切り替えると、エディターが処理中の貼り付けやファイルの読み込みは中止されます。編集を再開すると新たに転送できます。アプリ側で引き受けた転送はアプリ側で管理してください。

@@ -6,6 +6,18 @@ import { chromium } from "@playwright/test";
 import { build } from "vite";
 import { extractTarball, packageDirectory } from "./pack-lib.mjs";
 
+function contrast(a, b) {
+  function luminance(color) {
+    return color.match(/\d+/g).reduce((sum, v, i) => {
+      const x = Number(v) / 255;
+      return sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  }
+  const x = luminance(a),
+    y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 export async function optionalBrowser(tarball, root) {
   const modules = join(root, "node_modules");
   await mkdir(join(modules, "@takazudo"), { recursive: true });
@@ -17,9 +29,9 @@ export async function optionalBrowser(tarball, root) {
     entry,
     `
  import {createEditor} from "@takazudo/zudo-editor";
- import {editingTools} from "@takazudo/zudo-editor/editing";
+ import {editingTools,fencedTokenClasses} from "@takazudo/zudo-editor/editing";
  import {vimMode} from "@takazudo/zudo-editor/vim";
- Object.assign(window,{createEditor,editingTools,vimMode});
+ Object.assign(window,{createEditor,editingTools,vimMode,fencedTokenClasses});
  `,
   );
   const result = await build({
@@ -62,7 +74,13 @@ export async function optionalBrowser(tarball, root) {
             return true;
           },
           onDrop: (event, offset) => {
-            if (event.dataTransfer.files.length) return false;
+            if (event.dataTransfer.files.length) {
+              if (window.takeFile) {
+                events.push("handled-file");
+                return true;
+              }
+              return false;
+            }
             events.push(offset);
             return true;
           },
@@ -248,6 +266,92 @@ export async function optionalBrowser(tarball, root) {
     assert.deepEqual(await page.evaluate(() => saves), [2, 1]);
     await page.evaluate(() => {
       panes[0].configure({ vim: null });
+    });
+    // Only public classes and a host-owned container participate in styling.
+    await page.evaluate(() => {
+      const parent = document.querySelector("section");
+      parent.className = "sample";
+      const e = panes[0];
+      e.switchDocument("roles", '~~~typescript\n// sample\nconst x: Label = "text";\nconst y = 123;\n~~~');
+      const style = document.createElement("style");
+      style.textContent = Object.entries(fencedTokenClasses)
+        .map(([role, cls]) => ".sample ." + cls + "{color:var(--" + role + ")}")
+        .join("\n");
+      document.head.append(style);
+    });
+    await page.waitForFunction(() => document.querySelector(".sample ." + fencedTokenClasses.number), null, {
+      timeout: 4000,
+    });
+    for (const dark of [false, true]) {
+      const colors = await page.evaluate((dark) => {
+        const host = document.querySelector(".sample");
+        host.style.backgroundColor = dark ? "#202124" : "#ffffff";
+        const ink = dark
+          ? ["#addace", "#ffd199", "#b9ccff", "#ffc3cc", "#bbf593"]
+          : ["#33554d", "#763000", "#273f80", "#862340", "#265417"];
+        const expected = {
+          comment: "// sample",
+          keyword: "const",
+          type: "Label",
+          string: '"text"',
+          number: "123",
+        };
+        panes[0].configure({
+          contentAttributes: { "aria-label": "Code sample" },
+          dark,
+          selectionForeground: dark ? "#ffffff" : "#000000",
+        });
+        return Object.entries(expected).map(([role, token], i) => {
+          host.style.setProperty("--" + role, ink[i]);
+          const el = Array.from(host.querySelectorAll("." + fencedTokenClasses[role])).find(
+            (el) => el.textContent === token,
+          );
+          if (!el) throw Error("Missing semantic token " + role);
+          let background;
+          for (let node = el; node; node = node.parentElement) {
+            background = getComputedStyle(node).backgroundColor;
+            if (background !== "rgba(0, 0, 0, 0)") break;
+          }
+          const probe = document.createElement("span");
+          probe.style.color = ink[i];
+          host.append(probe);
+          const requested = getComputedStyle(probe).color;
+          probe.remove();
+          return { role, requested, actual: getComputedStyle(el).color, background };
+        });
+      }, dark);
+      for (const { role, requested, actual, background } of colors) {
+        assert.equal(actual, requested, role);
+        console.log("Fenced token", dark ? "dark" : "light", role, contrast(actual, background).toFixed(2));
+        assert.ok(contrast(actual, background) >= 4.5, role + " " + actual + " on " + background);
+      }
+      await page.evaluate(() => {
+        const e = panes[0],
+          anchor = e.getText().indexOf("123");
+        e.setSelection({ anchor, head: anchor + 3 });
+      });
+      const selected = await page.evaluate(() => {
+        const e = document.querySelector(".sample ." + fencedTokenClasses.number);
+        return getComputedStyle(e.querySelector("*") ?? e).color;
+      });
+      assert.equal(selected, dark ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
+      await page.evaluate(() => panes[0].setSelection({ anchor: 0, head: 0 }));
+      await page.screenshot({ path: join(root, "tokens-" + dark + ".png") });
+    }
+    await page.evaluate(() => {
+      const e = panes[0];
+      e.focus();
+      e.setSelection({ anchor: e.getText().indexOf("123") + 3, head: e.getText().indexOf("123") + 3 });
+    });
+    await page.keyboard.type("4");
+    await page.waitForFunction(
+      () => document.querySelector(".sample ." + fencedTokenClasses.number)?.textContent === "1234",
+      null,
+      { timeout: 2000 },
+    );
+    assert.match(await first.getByRole("textbox", { name: "Code sample" }).innerText(), /1234/);
+    await page.evaluate(() => panes[0].switchDocument("files", "abc"));
+    await page.evaluate(() => {
       window.fallback = true;
       window.fileDrop = () => {
         const el = document.querySelector(".cm-content"),
@@ -264,9 +368,34 @@ export async function optionalBrowser(tarball, root) {
           }),
         );
       };
-      fileDrop();
     });
+    await page.evaluate(() => {
+      const e = panes[0];
+      changes.length = 0;
+      window.takeFile = true;
+      fileDrop();
+      window.takeFile = false;
+      fileDrop();
+      fileDrop();
+      e.configure({ readOnly: true });
+      e.configure({ readOnly: false });
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }));
+      document.querySelector("textarea").value = "late";
+      e.configure({ readOnly: true });
+      e.configure({ readOnly: false });
+    });
+    await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(() => [panes[0].getText(), changes, panes[0].undo()]), [
+      "abc",
+      [],
+      false,
+    ]);
+    assert.equal(await page.evaluate(() => events.filter((event) => event === "handled-file").length), 1);
+    await page.evaluate(() => fileDrop());
     await page.waitForFunction(() => panes[0].getText().includes("old"), null, { timeout: 2000 });
+    assert.deepEqual(await page.evaluate(() => [panes[0].undo(), panes[0].getText()]), [true, "abc"]);
     await page.evaluate(() => {
       changes.length = 0;
       fileDrop();
@@ -289,7 +418,19 @@ export async function optionalBrowser(tarball, root) {
     });
     await page.waitForFunction(() => panes[0].getText() === "liveal", null, { timeout: 2000 });
     assert.deepEqual(await page.evaluate(() => changes), ["liveal"]);
-    await page.evaluate(() => panes.forEach((e) => e.destroy()));
+    assert.deepEqual(await page.evaluate(() => [panes[0].undo(), panes[0].getText()]), [true, "final"]);
+    await page.evaluate(() => {
+      changes.length = 0;
+      fileDrop();
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }));
+      document.querySelector("textarea").value = "stale";
+      panes.forEach((e) => e.destroy());
+    });
+    await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(() => changes), []);
+    assert.equal(await page.locator("textarea").count(), 0);
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))),
     );

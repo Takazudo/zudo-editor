@@ -39,3 +39,9 @@ The candidate keeps the root and editable element mounted. Use `switchDocument(i
 Use `selectionForeground` for all selected ranges and `hangingIndent: false` to disable hanging indent while keeping list commands. The exported `heading1` through `heading6` classes style lines when `tokenClasses` is enabled. Editing tools preserve fenced language colors. Writable editors show a drag caret.
 
 With `diagnostics` enabled, the gutter reserves space. Optional `severity` ranks error, warning (default), info and hint in that order. The marker shows the highest level. Its tooltip and accessible status include every message.
+
+## Fenced code and pending transfers
+
+In the local candidate, import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. Enable `tools: editingTools()` and `tokenClasses: true`. Style the comment, keyword, type, string and number classes supplied by each language. For example, use `.sample .zudo-code-number` on a parent with class `sample`. Set colors for each theme. Selected text keeps its configured foreground.
+
+Entering read-only mode cancels pending fallback clipboard and file reads. Restoring write access allows new transfers. Hosts manage transfers they intercept.
