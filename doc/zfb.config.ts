@@ -1,6 +1,15 @@
 import { defineConfig } from "@takazudo/zfb/config";
 import { zudoDoc } from "@takazudo/zudo-doc/config";
 
+const homeExample = [
+  "```js",
+  'import { createEditor } from "@takazudo/zudo-editor";',
+  'const parent = document.body.appendChild(document.createElement("div"));',
+  'const editor = createEditor({ parent, text: "# Draft",',
+  '  contentAttributes: { "aria-label": "Draft" } });',
+  "```",
+].join("\n");
+
 export default defineConfig(
   zudoDoc({
     siteName: "zudo-editor",
@@ -21,18 +30,20 @@ export default defineConfig(
     },
     home: {
       wide: true,
-      introMarkdown: [
-        "Markdown とプレーンテキストに対応したブラウザ用エディターです。保存やフォーム送信はアプリ側で管理します。",
-        "",
-        "```js",
-        'import { createEditor } from "@takazudo/zudo-editor";',
-        'const parent = document.body.appendChild(document.createElement("div"));',
-        'const editor = createEditor({ parent, text: "# Draft",',
-        '  contentAttributes: { "aria-label": "Draft" } });',
-        "```",
-      ].join("\n"),
+      introMarkdown: `Create an editor in a DOM element using the package's main entry point.
+
+${homeExample}`,
     },
-    locales: { ja: { label: "JA", dir: "src/content/docs-ja" } },
+    locales: {
+      ja: {
+        label: "JA",
+        dir: "src/content/docs-ja",
+        description: "Markdown とプレーンテキストに対応する、型付きのブラウザ用エディターです。キー操作や取り消しを追加し、保存やフォーム送信はアプリ側で管理できます。",
+        introMarkdown: `パッケージのメインエントリーを使って、DOM 要素にエディターを配置します。
+
+${homeExample}`,
+      },
+    },
     llmsTxt: true,
     cjkFriendly: true,
     sidebarResizer: true,
