@@ -29,6 +29,8 @@ export const fencedTokenClasses = {
   type: "zudo-code-type",
   string: "zudo-code-string",
   number: "zudo-code-number",
+  /** Remaining tokens with a built-in highlight style. */
+  other: "zudo-code-other",
 } as const;
 
 const roles = new Map<string, string>([
@@ -49,7 +51,6 @@ export function editingTools(): EditingTools {
       style(tags) {
         const classes = new Set<string>();
         const fallback = defaultHighlightStyle.style(tags);
-        if (fallback) classes.add(fallback);
         for (const tag of tags) {
           // The tag set includes more general parents such as number for integer.
           for (const parent of tag.set) {
@@ -59,6 +60,10 @@ export function editingTools(): EditingTools {
               break;
             }
           }
+        }
+        if (fallback) {
+          if (!classes.size) classes.add(fencedTokenClasses.other);
+          classes.add(fallback);
         }
         return classes.size ? [...classes].join(" ") : null;
       },

@@ -42,6 +42,6 @@ With `diagnostics` enabled, the gutter reserves space. Optional `severity` ranks
 
 ## Fenced code and pending transfers
 
-In the local candidate, import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. Enable `tools: editingTools()` and `tokenClasses: true`. Style the comment, keyword, type, string and number classes supplied by each language. For example, use `.sample .zudo-code-number` on a parent with class `sample`. Set colors for each theme. Selected text keeps its configured foreground.
+In the local candidate, import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. Enable `tools: editingTools()` and `tokenClasses: true`. Style the comment, keyword, type, string and number classes supplied by each language. Use `other` for remaining highlighted tokens. For example, use `.sample .zudo-code-number` on a parent with class `sample`. Set colors for each theme. Selected text keeps its configured foreground.
 
 Entering read-only mode cancels pending fallback clipboard and file reads. Restoring write access allows new transfers. Hosts manage transfers they intercept.

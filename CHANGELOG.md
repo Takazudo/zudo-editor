@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Expose five fenced token classes and cancel pending fallback reads when editing becomes read-only.
+- Expose semantic fenced token classes and cancel pending fallback reads when editing becomes read-only.
 - Preserve editor DOM across document switches and support position restoration, Vim status, selection colors, diagnostic levels, heading levels, fenced highlighting, drop feedback and configurable hanging indent.
 
 - Add isolated document switches, observations, tracked ranges, Markdown context, diagnostics and input callbacks.

@@ -185,16 +185,18 @@ add the following classes alongside their default highlighting. Apply
 actual background. This example uses white and #202124.
 
 ```css
-.sample { --comment: #33554d; --keyword: #763000; --type: #273f80; --string: #862340; --number: #265417; }
-.sample.dark { --comment: #addace; --keyword: #ffd199; --type: #b9ccff; --string: #ffc3cc; --number: #bbf593; }
+.sample { --comment: #33554d; --keyword: #763000; --type: #273f80; --string: #862340; --number: #265417; --other: #263042; }
+.sample.dark { --comment: #addace; --keyword: #ffd199; --type: #b9ccff; --string: #ffc3cc; --number: #bbf593; --other: #dde6fa; }
 .sample .zudo-code-comment { color: var(--comment); }
 .sample .zudo-code-keyword { color: var(--keyword); }
 .sample .zudo-code-type { color: var(--type); }
 .sample .zudo-code-string { color: var(--string); }
 .sample .zudo-code-number { color: var(--number); }
+.sample .zudo-code-other { color: var(--other); }
 ```
 
-The exported keys are comment, keyword, type, string and number. Available
+The keys are comment, keyword, type, string, number and other. Use other
+for remaining highlighted tokens such as variable definitions. Available
 roles depend on the language. Selection foreground takes precedence.
 Entering read-only mode cancels pending fallback clipboard and file reads,
 even if editing resumes immediately. Host-handled transfers remain the

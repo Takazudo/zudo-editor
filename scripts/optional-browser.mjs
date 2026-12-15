@@ -287,14 +287,15 @@ export async function optionalBrowser(tarball, root) {
         const host = document.querySelector(".sample");
         host.style.backgroundColor = dark ? "#202124" : "#ffffff";
         const ink = dark
-          ? ["#addace", "#ffd199", "#b9ccff", "#ffc3cc", "#bbf593"]
-          : ["#33554d", "#763000", "#273f80", "#862340", "#265417"];
+          ? ["#addace", "#ffd199", "#b9ccff", "#ffc3cc", "#bbf593", "#dde6fa"]
+          : ["#33554d", "#763000", "#273f80", "#862340", "#265417", "#263042"];
         const expected = {
           comment: "// sample",
           keyword: "const",
           type: "Label",
           string: '"text"',
           number: "123",
+          other: "x",
         };
         panes[0].configure({
           contentAttributes: { "aria-label": "Code sample" },

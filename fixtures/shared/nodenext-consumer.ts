@@ -12,5 +12,5 @@ export function mount(options: EditorOptions): Editor {
   return editor;
 }
 
-export const codeStyles: Record<"comment" | "keyword" | "type" | "string" | "number", string> =
+export const codeStyles: Record<"comment" | "keyword" | "type" | "string" | "number" | "other", string> =
   fencedTokenClasses;
