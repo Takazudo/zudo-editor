@@ -122,7 +122,7 @@ jobs:
       github.sha == inputs.revision && inputs.digest != '' &&
       needs.prepare.outputs.digest == inputs.digest && needs.prepare.outputs.artifact != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       id-token: write
@@ -162,6 +162,7 @@ jobs:
           done
           npm publish ./editor.tgz --tag latest --fetch-retries=0 --registry=https://registry.npmjs.org --access=public --provenance --ignore-scripts --userconfig="$(mktemp)" --globalconfig="$(mktemp)"
       - name: Verify public latest, integrity and provenance
+        timeout-minutes: 6
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/candidate
         run: node scripts/registry-check.mjs after
