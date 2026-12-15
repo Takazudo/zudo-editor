@@ -37,10 +37,9 @@ installation advice. Root CHANGELOG.md owns releases. Never generate it here.
 Preserve the approved artwork and OFL in brand/. Keep the site out of the
 editor tarball and review the README-dependent digest after edits.
 
-For #14 only, a fresh Documentation dispatch on main may set
-`replace_initial_placeholder=true` after confirming no other operator is
-changing the Worker. The API read and upload are separate operations.
-The check requires the original single deployment and version at 100%.
-Leave the input false for routine deployments. After successful replacement,
-remove the input, its environment variable, the placeholder check and its
-tests. Keep the prebuilt production validation and normal unforced deploy.
+Cloudflare manages the zudo-editor.zudolab.dev binding outside CI. Omit
+domains and routes from cloudflare.config.ts. Keep workersDev and previewUrls
+false. The pinned cf 1.1.0 publishes custom domains and routes only for
+nonempty lists. Before upgrading cf, verify against a mock API that the
+prebuilt deploy makes no domain or route requests. Never force a deploy.
+Keep the canonical URL in zfb.config.ts and the five production smoke checks.
