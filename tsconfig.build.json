@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "skipLibCheck": false,
+    "noEmit": false,
+    "newLine": "lf"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}
