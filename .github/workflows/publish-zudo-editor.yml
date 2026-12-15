@@ -1,0 +1,155 @@
+name: Editor release rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full current main commit SHA
+        required: true
+        type: string
+      version:
+        description: Exact package version
+        required: true
+        type: string
+        default: '0.0.0'
+      mode:
+        description: Stage requires a separate approved release change
+        type: choice
+        options: [dry-run, stage]
+        default: dry-run
+        required: true
+      rehearsal:
+        description: Successful dry-run ID required for stage
+        type: string
+      digest:
+        description: Previous dry-run archive SHA-256 required for stage
+        type: string
+permissions: {}
+concurrency:
+  group: zudo-editor-submission
+  cancel-in-progress: false
+env:
+  REVISION: ${{ inputs.revision }}
+  VERSION: ${{ inputs.version }}
+  MODE: ${{ inputs.mode }}
+  REHEARSAL: ${{ inputs.rehearsal }}
+  APPROVED: ${{ inputs.digest }}
+jobs:
+  prepare:
+    if: github.repository == 'Takazudo/zudo-editor' && github.ref == 'refs/heads/main' && github.sha == inputs.revision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+      evidence: ${{ steps.pack.outputs.evidence }}
+      ci: ${{ steps.ci.outputs.ci }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+          package-manager-cache: false
+      - id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MAIN_SHA=$(gh api repos/Takazudo/zudo-editor/commits/main --jq .sha) node scripts/release-target.mjs
+          run=$(gh api "repos/Takazudo/zudo-editor/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | select(.status=="completed" and .conclusion=="success") | .id')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "ci=$run" >> "$GITHUB_OUTPUT"
+      - name: Require a successful dry-run on this revision
+        if: inputs.mode == 'stage'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REHEARSAL" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/Takazudo/zudo-editor/actions/runs/$REHEARSAL" | jq -e '
+            .event=="workflow_dispatch" and .head_branch=="main" and .head_sha==env.GITHUB_SHA and
+            .path==".github/workflows/publish-zudo-editor.yml" and .run_attempt==1 and .conclusion=="success"'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: inputs.mode == 'stage'
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.rehearsal }}
+          name: editor-${{ inputs.rehearsal }}-1
+          path: ${{ runner.temp }}/approved
+          digest-mismatch: error
+      - name: Match approved rehearsal
+        if: inputs.mode == 'stage'
+        working-directory: ${{ runner.temp }}/approved
+        run: |
+          jq -e '.mode=="dry-run" and .run==env.REHEARSAL and .sha==env.GITHUB_SHA and
+            .version==env.VERSION and .digest==env.APPROVED' evidence.json
+          echo "$APPROVED  editor.tgz" | sha256sum --check
+      - run: bash scripts/setup-release-npm.sh
+      - run: npm install -g pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - id: pack
+        env:
+          CI_RUN: ${{ steps.ci.outputs.ci }}
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm release:dry
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: editor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          retention-days: 3
+  stage:
+    needs: prepare
+    if: >-
+      inputs.mode == 'stage' && github.ref_protected &&
+      github.ref == 'refs/heads/main' && github.repository == 'Takazudo/zudo-editor' &&
+      github.sha == inputs.revision && inputs.digest != '' &&
+      needs.prepare.outputs.digest == inputs.digest && needs.prepare.outputs.artifact != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DIGEST: ${{ needs.prepare.outputs.digest }}
+      EVIDENCE_HASH: ${{ needs.prepare.outputs.evidence }}
+      CI_RUN: ${{ needs.prepare.outputs.ci }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - run: bash scripts/setup-release-npm.sh
+      - name: Check evidence and stage the exact archive
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
+        run: |
+          MAIN_SHA=$(git ls-remote https://github.com/Takazudo/zudo-editor.git refs/heads/main | cut -f1) node scripts/verify-submission.mjs
+          cd "$EVIDENCE_DIR"
+          test ! -f "$HOME/.npmrc"
+          test -z "${NPM_TOKEN:-}${NODE_AUTH_TOKEN:-}${NPM_ID_TOKEN:-}"
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          echo "$DIGEST  editor.tgz" | sha256sum --check
+          for key in $(compgen -e); do
+            case "${key,,}" in npm_config_*|node_options|node_path) unset "$key" ;; esac
+          done
+          npm stage publish ./editor.tgz --registry=https://registry.npmjs.org --access=public --provenance --ignore-scripts --userconfig="$(mktemp)" --globalconfig="$(mktemp)"
