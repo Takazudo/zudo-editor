@@ -4,12 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      replace_initial_placeholder:
-        description: "Replace only the original zudo-editor-docs 404 placeholder (#14)"
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   contents: read
@@ -35,7 +29,6 @@ jobs:
           package-manager-cache: false
       - run: npm install -g pnpm@12.26.0
       - run: pnpm install --frozen-lockfile
-      - run: node --test scripts/deploy.test.mjs
       - run: pnpm check
       - run: pnpm build
       - run: pnpm check:html
@@ -67,8 +60,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          REPLACE_INITIAL_PLACEHOLDER: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_initial_placeholder }}
-        run: node scripts/deploy.mjs
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || exit 1
+          pnpm exec cf deploy --prebuilt --mode production --no-provision
         id: deploy
       - name: Check live documentation
         if: steps.deploy.outcome == 'success'
