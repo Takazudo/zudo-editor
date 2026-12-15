@@ -85,7 +85,9 @@ export async function registryJSON(url = registry + "/@takazudo%2fzudo-editor") 
   const response = await fetch(url, {
     redirect: "error", signal: AbortSignal.timeout(15000), headers: { "cache-control": "no-cache" },
   });
-  assert.equal(response.status, 200, "registry read failed");
+  if (response.status !== 200) {
+    throw Object.assign(new Error("registry HTTP " + response.status), { status: response.status });
+  }
   return response.json();
 }
 
@@ -93,14 +95,18 @@ export function published(packument, version, bytes) {
   assert.equal(packument.name, name);
   assert.equal(packument["dist-tags"].latest, version, "unexpected latest");
   const pkg = packument.versions[version];
-  assert.equal(pkg.name, name);
-  assert.equal(pkg.version, version);
-  const integrity = "sha512-" + createHash("sha512").update(bytes).digest("base64");
-  assert.equal(pkg.dist.integrity, integrity);
+  verifyPackage(pkg, version, bytes);
   const attestations = pkg.dist.attestations;
   assert.equal(attestations.provenance.predicateType, "https://slsa.dev/provenance/v1");
   assert.ok(attestations.url.startsWith(registry + "/-/npm/v1/attestations/"));
   return attestations.url;
+}
+
+export function verifyPackage(pkg, version, bytes) {
+  assert.equal(pkg.name, name);
+  assert.equal(pkg.version, version);
+  const integrity = "sha512-" + createHash("sha512").update(bytes).digest("base64");
+  assert.equal(pkg.dist.integrity, integrity);
 }
 
 export function provenance(data, bytes, revision) {

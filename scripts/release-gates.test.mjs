@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { expect, it } from "vitest";
+import { waitForPublication } from "./registry-check.mjs";
+import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { published, provenance, available, hash, name, releasable, repo, target, verifyEvidence } from "./release-gates.mjs";
 
@@ -104,6 +105,36 @@ it("requires matching latest, package integrity and workflow provenance", async 
   provenance(proof(), archive, sha);
   expect(() => provenance(proof(), archive, "other")).toThrow();
   expect(() => provenance({ attestations: [] }, archive, sha)).toThrow();
+  const pause = vi.fn();
+  const pending = { name, "dist-tags": { latest: "0.0.0-stage" }, versions: { "0.0.0-stage": {} } };
+  const read = vi.fn()
+    .mockRejectedValueOnce(Object.assign(new Error("not found"), { status: 404 }))
+    .mockResolvedValueOnce(pending)
+    .mockResolvedValueOnce(data)
+    .mockResolvedValueOnce({ attestations: [] })
+    .mockResolvedValueOnce(data)
+    .mockResolvedValueOnce(proof());
+  await expect(waitForPublication(version, archive, sha, read, pause)).resolves.toBe(url);
+  expect(pause).toHaveBeenCalledTimes(3);
+  expect(read).toHaveBeenLastCalledWith(url);
+  pause.mockClear();
+  await expect(waitForPublication(version, Buffer.from("bad"), sha, () => data, pause)).rejects.toThrow();
   workflow.ref = "refs/heads/other";
+  await expect(waitForPublication(version, archive, sha, link => link ? proof() : data, pause)).rejects.toThrow();
+  expect(pause).not.toHaveBeenCalled();
   expect(() => provenance(proof(), archive, sha)).toThrow();
+});
+
+it("bounds stale readback and never accepts an unexpected latest", async () => {
+  const stale = { name, "dist-tags": { latest: "0.0.0-stage" }, versions: { "0.0.0-stage": {} } };
+  const read = vi.fn(() => stale);
+  const pause = vi.fn();
+  await expect(waitForPublication(version, archive, sha, read, pause)).rejects.toThrow("without republishing");
+  expect(read).toHaveBeenCalledTimes(21);
+  expect(pause).toHaveBeenCalledTimes(20);
+  expect(pause).toHaveBeenCalledWith(15000);
+  pause.mockClear();
+  const newer = { name, "dist-tags": { latest: "9.0.0" }, versions: { "9.0.0": {} } };
+  await expect(waitForPublication("1.0.0", archive, sha, () => newer, pause)).rejects.toThrow("must exceed");
+  expect(pause).not.toHaveBeenCalled();
 });
