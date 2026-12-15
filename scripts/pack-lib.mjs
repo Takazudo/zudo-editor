@@ -62,7 +62,7 @@ export function run(command, args, { cwd, env = sanitizedEnv(), capture = true }
 }
 
 /** The staged manifest is derived from, and never written back to, the source manifest. */
-export function stagedManifest(source) {
+export function stagedManifest(source, privateBuild = false) {
   const peerDependencies = {};
   for (const name of CODEMIRROR_PEERS) {
     const range = source.peerDependencies?.[name];
@@ -71,7 +71,8 @@ export function stagedManifest(source) {
     }
     peerDependencies[name] = range;
   }
-  if (source.private === true && source.version === "0.0.0") {
+  if (privateBuild) {
+    if (source.private !== true || source.version !== "0.0.0") throw new Error("expected private 0.0.0");
     if (source.name !== "@takazudo/zudo-editor") throw new Error("unexpected package");
   } else {
     releasable(source, source.version);
@@ -112,7 +113,7 @@ async function listFiles(root, base = root) {
 
 async function expectedManifest(privateBuild) {
   const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
-  return stagedManifest(privateBuild ? { ...source, private: true, version: "0.0.0" } : source);
+  return stagedManifest(privateBuild ? { ...source, private: true, version: "0.0.0" } : source, privateBuild);
 }
 
 export async function buildStaging(workDirectory, privateBuild = false) {
@@ -264,6 +265,7 @@ export async function inspectPackageDirectory(root, privateBuild = false) {
   if (WORKSPACE_PROTOCOL.test(manifestText)) errors.push("manifest contains a workspace/link/catalog protocol reference");
 
   const files = await listFiles(root);
+  if (!isDeepStrictEqual(files, [...STAGED_FILES].sort())) errors.push("incomplete archive inventory");
   for (const file of files) {
     if (!STAGED_FILES.has(file)) errors.push(`unexpected file in archive: ${file}`);
     if (/\.test\.|\.spec\.|(^|\/)(node_modules|src|fixtures|scripts)\//.test(file)) errors.push(`development file in archive: ${file}`);
@@ -345,7 +347,6 @@ export async function createCandidate(outDirectory, privateBuild = false) {
   const tarball = await packDirectory(staging, join(work, "tarball"));
   const extracted = await extractTarball(tarball, join(work, "extracted"));
   const { errors, report } = await inspectPackageDirectory(extracted, privateBuild);
-  if (!isDeepStrictEqual(report?.files, [...STAGED_FILES].sort())) errors.push("incomplete archive inventory");
   const metadata = packMetadata(staging);
   const entries = metadata.files.map((file) => ({ size: file.size, path: `package/${file.path}` }));
   const summary = {

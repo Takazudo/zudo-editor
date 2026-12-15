@@ -24,6 +24,13 @@ async function fixture(mutate = () => {}) {
     "dist/document.js": "export function computeMinimalContentChange() { return null; }\n",
     "dist/document.d.ts": "export declare function computeMinimalContentChange(): null;\n",
   };
+  files["dist/internal/index.js"] += 'import "./list-hanging-indent.js"; import "./markdown-list-indent.js";';
+  files["dist/internal/list-hanging-indent.js"] = "export {};";
+  files["dist/internal/markdown-list-indent.js"] = "export {};";
+  files["dist/document.js"] += 'import "./internal/document.js";';
+  files["dist/document.d.ts"] += 'import "./internal/document.js";';
+  files["dist/internal/document.js"] = "export {};";
+  files["dist/internal/document.d.ts"] = "export {};";
   mutate(files);
   for (const [path, contents] of Object.entries(files)) {
     if (contents === undefined) continue;
@@ -212,7 +219,9 @@ it("rejects substituted types and application imports", async () => {
 });
 
 it("preserves an explicit private rehearsal profile", () => {
-  expect(stagedManifest({ ...source, version: "0.0.0", private: true })).toMatchObject({ private: true, version: "0.0.0" });
+  const legacy = { ...source, version: "0.0.0", private: true };
+  expect(() => stagedManifest(legacy)).toThrow();
+  expect(stagedManifest(legacy, true)).toMatchObject({ private: true, version: "0.0.0" });
   expect(() => stagedManifest({ ...source, version: "0.0.0" })).toThrow();
   expect(() => stagedManifest({ ...source, private: true })).toThrow();
 });
@@ -224,4 +233,8 @@ it.each([undefined, "other terms"])("rejects missing or substituted license text
 it("rejects metadata inconsistent with the approved public candidate", async () => {
   const errors = await errorsFor(files => { files["package.json"].license = "UNLICENSED"; });
   expect(errors).toContain("manifest differs from the expected candidate");
+});
+
+it("requires a complete inventory even for an existing tarball", async () => {
+  expect(await errorsFor(files => { delete files["README.md"]; })).toContain("incomplete archive inventory");
 });
