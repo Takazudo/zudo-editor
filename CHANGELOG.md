@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.3
+
 - Close autocomplete and cancel pending queries on read-only activation, document switches and teardown.
 - Expose semantic fenced token classes and cancel pending fallback reads when editing becomes read-only.
 - Preserve editor DOM across document switches and support position restoration, Vim status, selection colors, diagnostic levels, heading levels, fenced highlighting, drop feedback and configurable hanging indent.
