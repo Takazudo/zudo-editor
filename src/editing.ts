@@ -25,6 +25,12 @@ import type { EditingTools } from "./index.js";
 export function editingTools(): EditingTools {
   return register({} as EditingTools, {
     languages,
+    // A custom Markdown highlighter disables the engine's general fallback.
+    // Restore it only inside embedded language trees.
+    fencedHighlight: syntaxHighlighting({
+      scope: (node) => node.name !== "Document",
+      style: (tags) => defaultHighlightStyle.style(tags),
+    }),
     find: openSearchPanel,
     extensions: [
       search(),

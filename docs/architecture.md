@@ -30,9 +30,10 @@ invalidated, including cancellation of stale async callbacks.
 
 ## ADR 2 · Document sessions and optional tools
 
-An opaque identity change replaces the private view synchronously. Reusing
-the old view could leave input handlers, pending completions or Vim state
-attached. Each lifetime gets an AbortSignal. Hosts check it before applying
+An opaque identity change installs a fresh state on the existing view.
+The root, scroll container and editable element retain their listeners.
+The state swap rebuilds document plugins, history and selection. The host
+can supply a position and keeps ownership of any position cache. Each lifetime gets an AbortSignal. Hosts check it before applying
 async results and own conflict handling within the same lifetime. An echo
 produces no transaction. Observations are synchronous with view updates,
 so defer follow-up edits until the callback returns.

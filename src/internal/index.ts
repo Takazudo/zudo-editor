@@ -1,7 +1,7 @@
 import { Decoration, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from "@codemirror/view";
-import { ensureSyntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { markdown } from "@codemirror/lang-markdown";
-import type { LinkContext, TextRange } from "../index.js";
+import type { DiagnosticSeverity, LinkContext, TextRange } from "../index.js";
 
 import { EditorState, type Annotation, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -17,11 +17,18 @@ export function mountView(
   extensions: Extension,
   onChange?: (text: string) => void,
 ) {
+  return new EditorView({ state: sessionState(text, extensions, onChange), parent });
+}
+export function sessionState(
+  text: string,
+  extensions: Extension,
+  onChange?: (text: string) => void,
+  selection?: { anchor: number; head: number },
+) {
   const listener = EditorView.updateListener.of((update) => {
     if (update.docChanged) onChange?.(update.state.doc.toString());
   });
-  const state = EditorState.create({ doc: text, extensions: [extensions, listener] });
-  return new EditorView({ state, parent });
+  return EditorState.create({ doc: text, extensions: [extensions, listener], selection });
 }
 
 export function applySameDocument(
@@ -35,6 +42,7 @@ export function applySameDocument(
 }
 
 type Tools = {
+  fencedHighlight?: Extension;
   extensions: Extension;
   languages?: NonNullable<Parameters<typeof markdown>[0]>["codeLanguages"];
   find?: (view: EditorView) => boolean;
@@ -74,23 +82,85 @@ export function context(state: EditorState, pos: number): LinkContext | null {
   return null;
 }
 
-export type Mark = TextRange & { className?: string; message?: string };
+export function headingLevels(classes: readonly string[]) {
+  function build(view: EditorView) {
+    const state = view.state;
+    const ranges = [];
+    const tree = syntaxTree(state);
+    const marks = new Map<number, string>();
+    for (const { from, to } of view.visibleRanges)
+      tree.iterate({
+        from,
+        to,
+        enter(node) {
+          const match = /^(?:ATX|Setext)Heading([1-6])$/.exec(node.name);
+          if (match) {
+            const cls = classes[Number(match[1]) - 1]!;
+            for (
+              let line = state.doc.lineAt(node.from).number;
+              line <= state.doc.lineAt(node.to).number;
+              line++
+            )
+              marks.set(state.doc.line(line).from, cls);
+          }
+        },
+      });
+    for (const [pos, cls] of marks) ranges.push(Decoration.line({ class: cls }).range(pos));
+    return Decoration.set(ranges, true);
+  }
+  return ViewPlugin.define(
+    (view) => ({
+      decorations: build(view),
+      update(update: ViewUpdate) {
+        if (update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state))
+          this.decorations = build(view);
+      },
+    }),
+    { decorations: (v) => v.decorations },
+  );
+}
+
+const selectionTheme = EditorView.baseTheme({
+  ".zudo-selection, .zudo-selection *": {
+    color: "var(--zudo-selection-fg) !important",
+    "-webkit-text-fill-color": "var(--zudo-selection-fg) !important",
+  },
+});
+export function selectedText() {
+  const mark = Decoration.mark({ class: "zudo-selection" });
+  return [
+    selectionTheme,
+    EditorView.decorations.compute(["selection"], (state) =>
+      Decoration.set(state.selection.ranges.flatMap((r) => (r.empty ? [] : [mark.range(r.from, r.to)]))),
+    ),
+  ];
+}
+
+type Notice = { message: string; severity?: DiagnosticSeverity };
+export type Mark = TextRange & Partial<Notice> & { className?: string };
+const levels = ["error", "warning", "info", "hint"] as const;
+const label = (item: Notice) => (item.severity ? item.severity + ": " + item.message : item.message);
 class DiagnosticMarker extends GutterMarker {
-  constructor(readonly message: string) {
+  constructor(readonly items: Notice[]) {
     super();
   }
   toDOM(view: EditorView) {
     const el = view.dom.ownerDocument.createElement("span");
-    el.title = this.message;
-    el.setAttribute("aria-label", this.message);
-    el.textContent = "⚠";
+    el.style.cssText = "display:inline-block;width:1.5em;text-align:center";
+    const level = this.items[0]?.severity ?? "warning";
+    el.textContent = { error: "✖", warning: "⚠", info: "ⓘ", hint: "◇" }[level];
+    if (this.items.length) {
+      el.dataset.severity = level;
+      el.title = this.items.map(label).join("\n");
+      el.setAttribute("aria-label", el.title);
+    }
     return el;
   }
 }
-
 export function tracking() {
   const marks = new Map<object, Mark>();
-  const messages = new Map<number, string[]>();
+  const messages = new Map<number, Notice[]>();
+  let revision = 0;
   let dirty = false;
   const refresh = (view: EditorView) => {
     dirty = true;
@@ -101,6 +171,7 @@ export function tracking() {
       decorations = Decoration.none;
       update(update: ViewUpdate) {
         if (!dirty && (!update.docChanged || !marks.size)) return;
+        revision++;
         dirty = false;
         messages.clear();
         for (const [id, r] of marks) {
@@ -115,11 +186,15 @@ export function tracking() {
             if (r.message) {
               const line = update.state.doc.lineAt(r.from).from;
               const list = messages.get(line) ?? [];
-              list.push(r.message);
+              list.push({ message: r.message, severity: r.severity });
               messages.set(line, list);
             }
           }
         }
+        for (const list of messages.values())
+          list.sort(
+            (a, b) => levels.indexOf(a.severity ?? "warning") - levels.indexOf(b.severity ?? "warning"),
+          );
         this.decorations = Decoration.set(
           Array.from(marks.values()).flatMap((r) =>
             r.className && r.from < r.to ? [Decoration.mark({ class: r.className }).range(r.from, r.to)] : [],
@@ -130,13 +205,41 @@ export function tracking() {
     },
     { decorations: (v) => v.decorations },
   );
-  const diagnostics = gutter({
-    class: "zudo-diagnostics",
-    lineMarkerChange: () => true,
-    lineMarker(view, line) {
-      const list = messages.get(line.from);
-      return list ? new DiagnosticMarker(list.join("\n")) : null;
-    },
+  // The engine hides its visual gutters from assistive technology.
+  const accessible = ViewPlugin.define((view) => {
+    const status = view.dom.ownerDocument.createElement("div");
+    status.setAttribute("role", "status");
+    status.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
+    view.dom.append(status);
+    let rendered = -1;
+    function render() {
+      if (rendered === revision) return;
+      rendered = revision;
+      const text = Array.from(
+        messages,
+        ([pos, list]) => view.state.doc.lineAt(pos).number + " · " + list.map(label).join(", "),
+      ).join("\n");
+      if (text !== status.textContent) status.textContent = text;
+    }
+    render();
+    return {
+      update: render,
+      destroy() {
+        status.remove();
+      },
+    };
   });
+  const diagnostics = [
+    accessible,
+    gutter({
+      initialSpacer: () => new DiagnosticMarker([]),
+      class: "zudo-diagnostics",
+      lineMarkerChange: () => true,
+      lineMarker(view, line) {
+        const list = messages.get(line.from);
+        return list ? new DiagnosticMarker(list) : null;
+      },
+    }),
+  ];
   return { marks, plugin, diagnostics, refresh };
 }

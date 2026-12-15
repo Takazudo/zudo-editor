@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve editor DOM across document switches and support position restoration, Vim status, selection colors, diagnostic levels, heading levels, fenced highlighting, drop feedback and configurable hanging indent.
+
 - Add isolated document switches, observations, tracked ranges, Markdown context, diagnostics and input callbacks.
 - Add optional editing and Vim entries while keeping the five required peers.
 

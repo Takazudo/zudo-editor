@@ -1,5 +1,5 @@
 import { Compartment, EditorState, Prec, Transaction, type StateCommand } from "@codemirror/state";
-import { EditorView, keymap, runScopeHandlers, lineNumbers } from "@codemirror/view";
+import { EditorView, dropCursor, keymap, runScopeHandlers, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands";
 import { deleteMarkupBackward, insertNewlineContinueMarkup, markdown } from "@codemirror/lang-markdown";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -10,7 +10,9 @@ import {
   applySameDocument,
   listHangingIndent,
   markdownListIndent,
-  mountView,
+  sessionState,
+  headingLevels,
+  selectedText,
 } from "./internal/index.js";
 
 const attributeNames = [
@@ -60,7 +62,14 @@ export interface Command {
   allowReadOnly?: boolean;
   run: () => boolean;
 }
+export type DiagnosticSeverity = "error" | "warning" | "info" | "hint";
+export interface DocumentPosition {
+  selection?: Selection;
+  scrollTop?: number;
+}
 export interface EditorConfig {
+  hangingIndent?: boolean;
+  selectionForeground?: string;
   commands?: readonly Command[];
   diagnostics?: boolean;
   fontFamily?: string;
@@ -87,6 +96,13 @@ export type MarkdownKeys = "list-indent" | "continue-markup";
 /** Stable classes added to Markdown syntax when `tokenClasses` is enabled. */
 export const markdownTokenClasses = {
   heading: "zudo-md-heading",
+  heading1: "zudo-md-heading1",
+  heading2: "zudo-md-heading2",
+  heading3: "zudo-md-heading3",
+  heading4: "zudo-md-heading4",
+  heading5: "zudo-md-heading5",
+  heading6: "zudo-md-heading6",
+
   strong: "zudo-md-strong",
   emphasis: "zudo-md-emphasis",
   linkText: "zudo-md-link",
@@ -180,7 +196,17 @@ function markdownExtensions(keys: MarkdownKeys, tokenClasses: boolean, tools: Re
           ]),
         )
       : markdownListIndent(),
-    listHangingIndent(),
+    tokenClasses ? (tools.fencedHighlight ?? []) : [],
+    tokenClasses
+      ? headingLevels([
+          markdownTokenClasses.heading1,
+          markdownTokenClasses.heading2,
+          markdownTokenClasses.heading3,
+          markdownTokenClasses.heading4,
+          markdownTokenClasses.heading5,
+          markdownTokenClasses.heading6,
+        ])
+      : [],
     tokenClasses ? syntaxHighlighting(tokenHighlighter) : [],
   ];
 }
@@ -190,6 +216,8 @@ const darkTheme = EditorView.theme({ "&": { color: "#eee", backgroundColor: "#20
 function settings(
   {
     commands = [],
+    selectionForeground,
+    hangingIndent = true,
     vim,
     diagnostics,
     fontFamily,
@@ -202,10 +230,12 @@ function settings(
     wrap = true,
   }: EditorConfig,
   tracker: ReturnType<typeof tracking>,
+  markdown: boolean,
 ) {
   const bindings = [...commands].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   const style = document.createElement("span").style;
   Object.assign(style, { fontFamily, fontSize, lineHeight });
+  if (selectionForeground) style.setProperty("--zudo-selection-fg", selectionForeground);
   return [
     Prec.highest(
       keymap.of(
@@ -219,6 +249,9 @@ function settings(
     ),
     readOnly ? [] : resolve(vim ?? undefined).extensions,
     diagnostics ? tracker.diagnostics : [],
+    markdown && hangingIndent ? listHangingIndent() : [],
+    selectionForeground ? selectedText() : [],
+    !readOnly ? dropCursor() : [],
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
     EditorView.contentAttributes.of({
@@ -256,7 +289,7 @@ export function createEditor({
   let destroyed = false;
   let generation = new AbortController();
   let tracker = tracking();
-  function mount(body: string) {
+  function stateFor(body: string, selection?: Selection) {
     const lifetime = generation;
     const handlers = EditorView.domEventHandlers({
       paste: (event, v) => !v.state.readOnly && !v.compositionStarted && !!onPaste?.(event),
@@ -279,13 +312,12 @@ export function createEditor({
         return false;
       },
     });
-    return mountView(
-      parent,
+    return sessionState(
       body,
       [
         Prec.highest(handlers),
         tracker.plugin,
-        scope.of(settings(config, tracker)),
+        scope.of(settings(config, tracker, useMarkdown)),
         history(),
         language,
         extras.extensions,
@@ -300,9 +332,10 @@ export function createEditor({
       (value) => {
         if (!syncing && !lifetime.signal.aborted) onChange?.(value);
       },
+      selection,
     );
   }
-  let view = mount(text);
+  const view = new EditorView({ parent, state: stateFor(text) });
   function track({ from, to }: TextRange, className?: string, message?: string) {
     checkBoundary(view.state.doc, from);
     checkBoundary(view.state.doc, to);
@@ -337,33 +370,48 @@ export function createEditor({
     get signal() {
       return generation.signal;
     },
-    switchDocument(id: unknown, body: string) {
+    switchDocument(id: unknown, body: string, position: DocumentPosition = {}) {
       if (destroyed) return;
-      if (Object.is(id, documentId)) {
-        applyExternal(body);
-        return;
+      const { selection, scrollTop } = position;
+      if (selection) {
+        const doc = view.state.toText(body);
+        checkBoundary(doc, selection.anchor);
+        checkBoundary(doc, selection.head);
       }
-      const focused = view.hasFocus;
-      const previous = generation;
-      tracker.marks.clear();
-      view.destroy();
-      tracker = tracking();
-      generation = new AbortController();
-      documentId = id;
-      view = mount(body);
-      const next = generation;
-      previous.abort();
-      if (destroyed || generation !== next) return;
-      if (focused) view.focus();
-      onSelection?.({ anchor: 0, head: 0 });
+      if (scrollTop !== undefined && (!Number.isFinite(scrollTop) || scrollTop < 0))
+        throw new RangeError("Invalid scroll offset");
+      const same = Object.is(id, documentId);
+      if (same) {
+        applyExternal(body);
+        if (selection) view.dispatch({ selection });
+      } else {
+        const previous = generation;
+        tracker.marks.clear();
+        tracker = tracking();
+        generation = new AbortController();
+        documentId = id;
+        const next = generation;
+        view.setState(stateFor(body, selection));
+        previous.abort();
+        if (destroyed || generation !== next) return;
+        view.scrollDOM.scrollTop = 0;
+        view.scrollDOM.scrollLeft = 0;
+      }
+      if (scrollTop !== undefined) {
+        // Measure the new document before scrolling so estimated line heights
+        // cannot shift the requested pixel position during the first layout.
+        if (scrollTop > 0) view.lineBlockAtHeight(scrollTop);
+        view.scrollDOM.scrollTop = scrollTop;
+      }
+      if (!same) onSelection?.(selection ?? { anchor: 0, head: 0 });
     },
     trackRange(range: TextRange, className?: string) {
       return track(range, className);
     },
-    setDiagnostics(items: readonly { line: number; message: string }[]) {
-      const entries = items.map(({ line, message }) => {
+    setDiagnostics(items: readonly { line: number; message: string; severity?: DiagnosticSeverity }[]) {
+      const entries = items.map(({ line, message, severity }) => {
         const { from, to } = view.state.doc.line(line);
-        return { from, to, message };
+        return { from, to, message, severity };
       });
       if (destroyed) return;
       const { marks } = tracker;
@@ -423,7 +471,7 @@ export function createEditor({
     configure(patch: EditorConfig) {
       if (destroyed) return;
       const next = { ...config, ...patch };
-      view.dispatch({ effects: scope.reconfigure(settings(next, tracker)) });
+      view.dispatch({ effects: scope.reconfigure(settings(next, tracker, useMarkdown)) });
       config = next;
     },
     undo: () => editable() && undo(view),

@@ -139,3 +139,39 @@ indentation, completion, multiple and rectangular selections, active line
 and match highlighting. Without tools, find returns false. Vim handles keys
 before editor defaults. Each pane supplies its own :w callback. Read-only
 suspends Vim. Use `configure({vim:null})` to disable it.
+
+### Restore a draft in the local candidate
+
+```js
+editor.configure({
+  diagnostics: true,
+  hangingIndent: false,
+  selectionForeground: "#582000",
+  vim: vimMode(saveDraft, mode => renderMode(mode)),
+});
+editor.switchDocument("note-2", "# Title\nBody", {
+  selection: { anchor: 8, head: 12 },
+  scrollTop: 0,
+});
+editor.setDiagnostics([{ line: 2, severity: "info", message: "Check wording" }]);
+```
+
+Supply your own saveDraft and renderMode. The status callback runs during
+initialization and transitions. It receives normal, insert, replace, visual,
+visual-line or visual-block, and null on detach. Observe it without editing
+inside the callback. The editor keeps its root, scroll and editable elements
+while swapping document state. Reuse listeners on those elements. An omitted
+position starts a new document at zero. Supply LF UTF-16 character boundaries
+and a nonnegative vertical scroll offset in CSS pixels.
+
+With tokenClasses, style the exported heading1 through heading6 classes
+on heading lines alongside the generic heading spans. Editing tools retain
+embedded language colors. selectionForeground colors all selected text.
+Set it to an empty string to restore defaults. Disabling hangingIndent
+keeps list keyboard behavior. Writable editors show a drag insertion caret.
+
+The diagnostics lane stays reserved while enabled. On a shared line, error
+precedes warning, info and hint. Omitted severity ranks as warning. The
+highest level sets data-severity on the marker. The tooltip and accessible
+status retain all messages. The host chooses colors, localized messages,
+status UI, document IDs, saved positions and file acceptance.

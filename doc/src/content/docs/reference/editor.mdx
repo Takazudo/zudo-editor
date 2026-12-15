@@ -31,3 +31,11 @@ See [switching documents](../guides/state.mdx). Use `onSelection` and `onFocusCh
 Return true from `onPaste(event)`, `onDrop(event,offset)` or `onContextMenu(event,offset)` to consume the event. Pointer offsets can be null. Set `commands` in descending priority with a key and boolean-returning run function. Composition skips commands and read-only requires `allowReadOnly`.
 
 Import `editingTools` from `@takazudo/zudo-editor/editing` and pass `tools: editingTools()` for `find()`, fenced languages, folding, completion and rectangular selection. Install the optional autocomplete, language-data and search peers. Import `vimMode` from `@takazudo/zudo-editor/vim` and pass `vim: vimMode(onSave)` for a per-editor save callback. Install the optional search and @replit/codemirror-vim peers.
+
+## Position and presentation
+
+The candidate keeps the root and editable element mounted. Use `switchDocument(id, text, {selection, scrollTop})` with LF UTF-16 boundaries and vertical CSS pixels. For Vim, `vimMode(onSave, onStatus)` reports the initial mode, visual variants and transitions. Detach sends null. Keep these callbacks observational.
+
+Use `selectionForeground` for all selected ranges and `hangingIndent: false` to disable hanging indent while keeping list commands. The exported `heading1` through `heading6` classes style lines when `tokenClasses` is enabled. Editing tools preserve fenced language colors. Writable editors show a drag caret.
+
+With `diagnostics` enabled, the gutter reserves space. Optional `severity` ranks error, warning (default), info and hint in that order. The marker shows the highest level. Its tooltip and accessible status include every message.

@@ -238,3 +238,52 @@ describe("document sessions", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("portable presentation and state", () => {
+  it("retains listeners, validates requested positions and isolates history", () => {
+    const { content, editor, parent, key } = mount({ text: "first" });
+    const listener = vi.fn();
+    content.addEventListener("keydown", listener);
+    editor.insert("!");
+    editor.switchDocument("second", "😀\r\nabc", { selection: { anchor: 5, head: 3 }, scrollTop: 0 });
+    expect(parent.querySelector(".cm-content")).toBe(content);
+    expect(editor.getSelection()).toEqual({ anchor: 5, head: 3 });
+    expect(editor.undo()).toBe(false);
+    expect(() => editor.switchDocument("third", "😀", { selection: { anchor: 1, head: 1 } })).toThrow(
+      RangeError,
+    );
+    expect(editor.getText()).toBe("😀\nabc");
+    editor.switchDocument("last", "ok");
+    key("F2");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+  it("reserves diagnostics and sorts identical labels by severity", () => {
+    const { editor, parent } = mount({ text: "one\ntwo", diagnostics: true });
+    expect(parent.querySelector(".zudo-diagnostics .cm-gutterElement")).toBeTruthy();
+    editor.setDiagnostics([
+      { line: 1, message: "Check", severity: "info" },
+      { line: 1, message: "Check", severity: "error" },
+      { line: 2, message: "Check", severity: "warning" },
+    ]);
+    expect(parent.querySelector("[data-severity=error]")?.getAttribute("aria-label")).toBe(
+      "error: Check\ninfo: Check",
+    );
+    expect(parent.querySelector("[data-severity=warning]")).toBeTruthy();
+    expect(parent.querySelector("[role=status]")?.textContent).toContain("info: Check");
+  });
+  it("opts out of hanging indent without losing continuation", () => {
+    const { editor, content, key } = mount({ text: "- entry", hangingIndent: false });
+    expect(content.querySelector(".cm-list-hanging-indent")).toBeNull();
+    editor.setSelection({ anchor: 7, head: 7 });
+    key("Enter");
+    expect(editor.getText()).toBe("- entry\n- ");
+  });
+  it("distinguishes all heading levels alongside generic classes", () => {
+    const { content } = mount({
+      text: Array.from({ length: 6 }, (_, i) => "#".repeat(i + 1) + " Sample").join("\n"),
+      tokenClasses: true,
+    });
+    for (let level = 1; level <= 6; level++)
+      expect(content.querySelector(".zudo-md-heading" + level)).toBeTruthy();
+  });
+});
