@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add isolated document switches, observations, tracked ranges, Markdown context, diagnostics and input callbacks.
+- Add optional editing and Vim entries while keeping the five required peers.
+
 ## 0.1.2
 
 - Target the first public stable release with the typed editor, DOM-free

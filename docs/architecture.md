@@ -4,10 +4,10 @@ Accepted for the foundation. A single ESM package owns text editing.
 src/index.ts mounts the private CodeMirror adapter and defines the public
 contract. src/internal contains document differencing, view synchronization,
 list keys and hanging indent. The document entry reaches only pure text
-code. Consumers own application state, search, styling, routing, persistence
+code. Consumers own application state, search policy, styling, routing, persistence
 and conflict policy. Frameworks remain in fixtures.
 
-Use applyExternal for same-identity changes. Destroy and remount on a new
+Use applyExternal for same-identity changes. Use switchDocument on a new
 identity to isolate selections, callbacks and history. Hosts needing a view
 pool should first specify how document state is detached, restored and
 invalidated, including cancellation of stale async callbacks.
@@ -28,13 +28,21 @@ invalidated, including cancellation of stale async callbacks.
    autosave, external updates and read-only panes. Full adoption requires a
    lifecycle design and separate Vim, diagnostics, link and paste/drop trials.
 
-## Deferred capabilities
+## ADR 2 · Document sessions and optional tools
 
-Start with versioned UTF-16 ranges for diagnostics and decorations, with
-explicit mapping or invalidation on edits. Next consider named keyboard
-commands with priority, handled status and composition/read-only guards.
-Offer cancellable link activation and paste/drop intents with normalized
-text and host validation. Evaluate attach, suspend, restore and dispose
-against parallel histories before introducing state reuse. Prototype each
-capability independently with an opt-in host, tests and a removal path.
-Keep raw extensions, view objects and engine-specific keymaps internal.
+An opaque identity change replaces the private view synchronously. Reusing
+the old view could leave input handlers, pending completions or Vim state
+attached. Each lifetime gets an AbortSignal. Hosts check it before applying
+async results and own conflict handling within the same lifetime. An echo
+produces no transaction. Observations are synchronous with view updates,
+so defer follow-up edits until the callback returns.
+
+Tracked offsets follow actual changes. Touching a boundary invalidates
+the handle permanently, including on undo. Diagnostics follow that same
+rule across a whole line. A single external splice conservatively drops
+markers inside its span even when some inner text matches.
+
+Optional entry points register opaque settings with the private adapter.
+No engine object crosses the public API. The archive inspector rejects
+optional imports from the ordinary graph. Chromium also builds a separate
+synthetic consumer with the packed package and frozen development peers.

@@ -14,6 +14,30 @@ function tracked(
 }
 
 export async function sharedAcceptance(checks: Checks): Promise<void> {
+  await checks.run("switch identical drafts and invalidate pending work", () => {
+    const parent = host("sessions");
+    const selections: number[] = [];
+    const { editor, calls } = tracked(parent, "[draft](url)", {
+      documentId: {},
+      onSelection: ({ head }) => selections.push(head),
+    });
+    equal(editor.linkAt(3)?.destination, "url", "inline destination");
+    const marker = editor.trackRange({ from: 1, to: 6 }, "pending");
+    editor.insert("!");
+    equal(marker.get(), { from: 2, to: 7 }, "mapped marker");
+    equal(calls, ["![draft](url)"], "immediate body");
+    editor.applyExternal(editor.getText());
+    equal(editor.linkAt(3)?.kind, "image", "image context");
+    const signal = editor.signal;
+    editor.switchDocument({}, editor.getText());
+    equal(signal.aborted, true, "old lifetime");
+    equal(marker.get(), null, "old marker");
+    equal(editor.undo(), false, "clean history");
+    equal(selections.at(-1), 0, "reset selection");
+    equal(calls.length, 1, "silent switch");
+    editor.destroy();
+  });
+
   await checks.run("atomic formatting and validation", () => {
     const parent = host("format");
     const { editor, calls } = tracked(parent, "", {

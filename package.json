@@ -5,7 +5,11 @@
   "license": "MIT",
   "author": "Takeshi Takatsudo",
   "description": "Typed DOM editor for Markdown and plain text with a standalone document helper.",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -16,6 +20,14 @@
     "./document": {
       "types": "./dist/document.d.ts",
       "default": "./dist/document.js"
+    },
+    "./editing": {
+      "types": "./dist/editing.d.ts",
+      "default": "./dist/editing.js"
+    },
+    "./vim": {
+      "types": "./dist/vim.d.ts",
+      "default": "./dist/vim.js"
     },
     "./package.json": "./package.json"
   },
@@ -37,20 +49,28 @@
     "@codemirror/lang-markdown": "^6.5.0",
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.1",
-    "@codemirror/view": "^6.43.8"
+    "@codemirror/view": "^6.43.8",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.3",
+    "@replit/codemirror-vim": "^6.4.0"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-markdown": "6.5.0",
     "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "6.5.2",
+    "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
     "@playwright/test": "1.60.0",
+    "@replit/codemirror-vim": "6.4.0",
+    "@types/node": "24.10.1",
     "jsdom": "26.1.0",
     "typescript": "5.9.3",
     "vite": "8.4.0",
-    "vitest": "5.1.1",
-    "@types/node": "24.10.1"
+    "vitest": "5.1.1"
   },
   "packageManager": "pnpm@12.26.0",
   "types": "./dist/index.d.ts",
@@ -61,5 +81,19 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "peerDependenciesMeta": {
+    "@codemirror/autocomplete": {
+      "optional": true
+    },
+    "@codemirror/language-data": {
+      "optional": true
+    },
+    "@codemirror/search": {
+      "optional": true
+    },
+    "@replit/codemirror-vim": {
+      "optional": true
+    }
   }
 }

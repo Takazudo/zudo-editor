@@ -11,9 +11,7 @@ function mount(options: Omit<Parameters<typeof createEditor>[0], "parent"> = {})
   mounted.add(editor);
   const content = parent.querySelector<HTMLElement>(".cm-content")!;
   function key(key: string, shiftKey = false) {
-    content.dispatchEvent(
-      new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
-    );
+    content.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
   }
   return { editor, parent, content, onChange, key };
 }
@@ -168,5 +166,75 @@ describe("createEditor in a plain DOM host", () => {
       expect(parent.childElementCount).toBe(0);
     }
     expect(onChange.mock.calls).toEqual([["0"], ["1"], ["2"]]);
+  });
+});
+
+describe("document sessions", () => {
+  it("isolates same-body switches, even when returning to an earlier id", () => {
+    const id = {};
+    const { editor, onChange } = mount({ documentId: id, text: "one" });
+    editor.insert("!");
+    const first = editor.signal;
+    const handle = editor.trackRange({ from: 1, to: 4 });
+    editor.switchDocument(id, "!one");
+    expect(editor.signal).toBe(first);
+    editor.switchDocument({}, "!one");
+    expect(first.aborted).toBe(true);
+    expect(handle.get()).toBeNull();
+    expect(editor.undo()).toBe(false);
+    expect(editor.getSelection()).toEqual({ anchor: 0, head: 0 });
+    editor.switchDocument(id, "one");
+    expect(editor.signal).not.toBe(first);
+    expect(onChange.mock.calls).toEqual([["!one"]]);
+    const last = editor.signal;
+    editor.destroy();
+    expect(last.aborted).toBe(true);
+  });
+  it("maps LF ranges and permanently removes touched markers", () => {
+    const { editor, parent } = mount({ text: "a\r\n😀abc", diagnostics: true });
+    const handle = editor.trackRange({ from: 2, to: 4 }, "pending");
+    expect(parent.querySelector(".pending")?.textContent).toBe("😀");
+    editor.setDiagnostics([{ line: 2, message: "Review" }]);
+    expect(parent.querySelector('[title="Review"]')).toBeTruthy();
+    editor.applyExternal("ab\n😀abc");
+    expect(handle.get()).toEqual({ from: 3, to: 5 });
+    editor.replace(5, 5, "!");
+    expect(handle.get()).toBeNull();
+    expect(parent.querySelector(".pending")).toBeNull();
+    editor.undo();
+    expect(handle.get()).toBeNull();
+    editor.reveal(2, 3);
+    expect(editor.getSelection().head).toBe(5);
+    expect(() => editor.trackRange({ from: 4, to: 5 })).toThrow(RangeError);
+  });
+  it("classifies parsed Markdown", () => {
+    const text = "[name](a) ![image](b) [ref][key] `[code](c)`\n\n~~~js\n[inside](x)\n~~~";
+    const { editor } = mount({ text });
+    for (const [word, kind] of Object.entries({
+      name: "link",
+      image: "image",
+      ref: "reference",
+      code: "code",
+      inside: "code",
+    }))
+      expect(editor.linkAt(text.indexOf(word) + 1)?.kind).toBe(kind);
+    expect(editor.linkAt(2)?.destination).toBe("a");
+  });
+  it("supports priority, fallback and composition guards", () => {
+    const run = vi.fn(() => true);
+    const { editor, key, content } = mount({
+      commands: [
+        { key: "F2", run },
+        { key: "F2", priority: 5, run: () => false },
+      ],
+    });
+    key("F2");
+    content.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", isComposing: true, bubbles: true }));
+    editor.configure({ readOnly: true });
+    key("F2");
+    expect(run).toHaveBeenCalledTimes(1);
+    editor.configure({ commands: [{ key: "F2", run, allowReadOnly: true }] });
+    key("F2");
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

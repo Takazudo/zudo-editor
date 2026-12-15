@@ -15,6 +15,8 @@ async function fixture(mutate = () => {}) {
   const root = await mkdtemp(join(tmpdir(), "zudo-editor-inspect-"));
   roots.push(root);
   const files = {
+    "dist/editing.js": "export {};", "dist/editing.d.ts": "export {};",
+    "dist/vim.js": "export {};", "dist/vim.d.ts": "export {};",
     "package.json": stagedManifest(source),
     "LICENSE": await readFile(join(packageDirectory, "LICENSE"), "utf8"),
     "README.md": "# readme\n",
@@ -176,6 +178,13 @@ describe("archive inspector", () => {
     expect(errors).toContain("unexpected peerDependencies");
   });
 
+  it("rejects an optional peer in the ordinary graph", async () => {
+    const errors = await errorsFor(files => {
+      files["dist/internal/index.js"] += 'import "@codemirror/search";';
+    });
+    expect(errors).toContain("root entry loads optional peer @codemirror/search");
+  });
+
   it("keeps public declarations and the document entry engine-free", async () => {
     const errors = await errorsFor((files) => {
       files["dist/index.d.ts"] = 'import type { EditorView } from "@codemirror/view";\nexport declare const view: EditorView;\n';
@@ -191,12 +200,12 @@ describe("archive inspector", () => {
 });
 
 describe("staged manifest", () => {
-  it("derives a public two-entry export map from the source manifest", async () => {
+  it("derives a public export map from the source manifest", async () => {
     const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
     const staged = stagedManifest(source);
     expect(source.exports["./codemirror"]).toBeUndefined();
-    expect(Object.keys(source.exports)).toEqual([".", "./document", "./package.json"]);
-    expect(Object.keys(staged.exports)).toEqual([".", "./document", "./package.json"]);
+    expect(Object.keys(source.exports)).toEqual([".", "./document", "./editing", "./vim", "./package.json"]);
+    expect(Object.keys(staged.exports)).toEqual([".", "./document", "./editing", "./vim", "./package.json"]);
     expect(staged).toMatchObject({ private: false, license: "MIT", version: source.version, type: "module" });
     expect(staged.peerDependencies).toEqual(source.peerDependencies);
     expect(staged).not.toHaveProperty("devDependencies");

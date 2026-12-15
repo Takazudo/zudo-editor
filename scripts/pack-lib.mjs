@@ -17,6 +17,7 @@ export const repositoryDirectory = realpathSync(packageDirectory);
 export const PUBLIC_ENTRIES = {
   ".": "index",
   "./document": "document",
+  "./editing": "editing", "./vim": "vim",
 };
 export const PRIVATE_SUBPATHS = ["./codemirror"];
 export const CODEMIRROR_PEERS = [
@@ -26,8 +27,10 @@ export const CODEMIRROR_PEERS = [
   "@codemirror/state",
   "@codemirror/view",
 ];
+const optionalPeers = ["@codemirror/autocomplete", "@codemirror/language-data", "@codemirror/search", "@replit/codemirror-vim"];
 const PEER_RANGE = /^\^6\.\d+\.\d+$/;
 const STAGED_FILES = new Set([
+  "dist/editing.js", "dist/editing.d.ts", "dist/vim.js", "dist/vim.d.ts",
   "package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts",
   "dist/document.js", "dist/document.d.ts", "dist/internal/document.js",
   "dist/internal/document.d.ts", "dist/internal/index.js",
@@ -64,7 +67,7 @@ export function run(command, args, { cwd, env = sanitizedEnv(), capture = true }
 /** The staged manifest is derived from, and never written back to, the source manifest. */
 export function stagedManifest(source, privateBuild = false) {
   const peerDependencies = {};
-  for (const name of CODEMIRROR_PEERS) {
+  for (const name of [...CODEMIRROR_PEERS, ...optionalPeers]) {
     const range = source.peerDependencies?.[name];
     if (!range || !PEER_RANGE.test(range)) {
       throw new Error(`source peerDependencies["${name}"] must be a caret range within major 6 (found ${range ?? "nothing"})`);
@@ -98,6 +101,7 @@ export function stagedManifest(source, privateBuild = false) {
     exports,
     files: ["dist", "README.md", "LICENSE"],
     peerDependencies,
+    peerDependenciesMeta: Object.fromEntries(optionalPeers.map(name => [name, {optional:true}])),
   };
 }
 
@@ -259,7 +263,7 @@ export async function inspectPackageDirectory(root, privateBuild = false) {
     else if (!PEER_RANGE.test(peers[name])) errors.push(`peer ${name}@${peers[name]} is not bounded to CodeMirror 6`);
   }
   for (const name of Object.keys(peers)) {
-    if (!CODEMIRROR_PEERS.includes(name)) errors.push(`unexpected peer dependency ${name}`);
+    if (![...CODEMIRROR_PEERS, ...optionalPeers].includes(name)) errors.push(`unexpected peer dependency ${name}`);
   }
   const manifestText = JSON.stringify(manifest);
   if (WORKSPACE_PROTOCOL.test(manifestText)) errors.push("manifest contains a workspace/link/catalog protocol reference");
@@ -294,6 +298,10 @@ export async function inspectPackageDirectory(root, privateBuild = false) {
   }
   for (const spec of graph.external.dts) {
     errors.push(`public declarations reference "${spec}"; the public types must stay engine-free`);
+  }
+  const ordinary = await entryGraph(join(root, "dist"), "index.js");
+  for (const spec of ordinary.bare) {
+    if (optionalPeers.includes(spec)) errors.push("root entry loads optional peer " + spec);
   }
   const documentEntry = await entryGraph(join(root, "dist"), "document.js");
   if (documentEntry.bare.length) errors.push(`document entry loads ${documentEntry.bare.join(", ")}; it must stay engine-free`);

@@ -78,9 +78,64 @@ editor.focus();
   argument for an ordinary edit. Formatting rejects invalid boundaries.
 - `undo()` and `redo()` report success. Local document changes notify onChange.
   `applyExternal(text)` synchronizes the same document silently, even when
-  read-only, mapping selection and preserving local history. Remount on
+  read-only, mapping selection and preserving local history. Use switchDocument on
   identity changes. Use `focus()`, `hasFocus()` and idempotent `destroy()`.
   The host owns persistence, focus policy, styling and removal of its parent.
 
 See [development and compatibility](https://github.com/Takazudo/zudo-editor/blob/main/docs/development.md) and
 [extension decisions](https://github.com/Takazudo/zudo-editor/blob/main/docs/architecture.md) in the repository.
+
+## Document sessions (local candidate)
+
+Pass an opaque `documentId` at creation. Call `switchDocument(id, text)`
+synchronously. The same ID (`Object.is`) applies a silent external update.
+A different ID starts fresh history and selection even for identical text,
+preserves editor settings, and aborts the old `editor.signal`. Capture that
+signal before async work and discard aborted results. The host still owns
+same-document conflicts, validation, persistence and UI.
+
+- `onSelection({anchor, head})` observes the main selection and
+  `onFocusChange(focused)` observes focus. Configure CSS strings
+  `fontFamily`, `fontSize` and `lineHeight` without resetting history.
+- `trackRange({from,to}, className?)` uses zero-based LF UTF-16 offsets.
+  Call `get()` on the returned handle for mapped offsets. It returns null
+  permanently after edits touching either endpoint or the interior,
+  disposal via `dispose()`, a document switch or destruction. Nonempty
+  ranges can carry a host CSS class. `linkAt(offset?)` inspects Markdown
+  syntax at the cursor or offset. Check kind before using raw destinations.
+- Enable `diagnostics: true`, then `setDiagnostics([{line:2,message:"Review"}])`.
+  Replace the list with [] to clear. `reveal(line,column)` scrolls to a
+  one-based line and UTF-16 column (default 1, bounded to the line).
+- Return true from `onPaste(event)`, `onDrop(event,offset)` or
+  `onContextMenu(event,offset)` to take over. Return false for normal
+  handling. A pointer outside the document can yield null. Keyboard menus
+  use the main cursor. Read files and clipboard data during the event.
+- Configure `commands: [{key:"Mod-k",priority:10,run:openDialog}]`.
+  Higher numbers run first, ties use array order. Return true to consume.
+  Composition skips commands. Read-only needs explicit `allowReadOnly`.
+
+## Optional imports (local candidate)
+
+For `/editing` install peers @codemirror/autocomplete@6.20.4,
+@codemirror/search@6.7.3 and @codemirror/language-data@6.5.2.
+For `/vim` install @replit/codemirror-vim@6.4.0 and @codemirror/search@6.7.3.
+These are additional to the five required peers. Import only what you use.
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+import { editingTools } from "@takazudo/zudo-editor/editing";
+import { vimMode } from "@takazudo/zudo-editor/vim";
+
+const editor = createEditor({
+  parent: document.body.appendChild(document.createElement("div")),
+  tools: editingTools(),
+  vim: vimMode(() => console.log(editor.getText())),
+});
+editor.find();
+```
+
+Editing tools enable search, folding, fenced languages, bracket pairing,
+indentation, completion, multiple and rectangular selections, active line
+and match highlighting. Without tools, find returns false. Vim handles keys
+before editor defaults. Each pane supplies its own :w callback. Read-only
+suspends Vim. Use `configure({vim:null})` to disable it.
