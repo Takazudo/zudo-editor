@@ -1,0 +1,25 @@
+---
+title: "Bold and undo"
+description: "Wrap a selection in Markdown and keep its direction."
+sidebar_position: 2
+---
+
+Wrap a selection in Markdown and keep its direction.
+
+Start with [First editor](../getting-started/first-editor.mdx). Select a word and call this from a toolbar button.
+
+```js
+function bold() {
+  const { anchor, head } = editor.getSelection();
+  const from = Math.min(anchor, head);
+  const to = Math.max(anchor, head);
+  if (from === to) return;
+  editor.replace(from, to, "**" + editor.getText().slice(from, to) + "**", {
+    selection: { anchor: anchor + 2, head: head + 2 },
+    scrollIntoView: true
+  });
+  editor.focus();
+}
+```
+
+Connect separate buttons to `editor.undo()` and `editor.redo()`. This example adds markers even if the text is already bold.

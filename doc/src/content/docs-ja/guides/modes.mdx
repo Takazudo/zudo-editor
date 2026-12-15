@@ -1,0 +1,20 @@
+---
+title: "編集モードとキー操作"
+description: "エディターの作成時にキー操作を選びます。"
+sidebar_position: 1
+---
+
+エディターの作成時にキー操作を選びます。
+
+既定は Markdown です。`list-indent` ではリスト項目の末尾で Enter を押すと次の項目ができます。Tab で項目を下げ、Shift+Tab で戻します。
+
+ `continue-markup` では行の途中でも Enter でリストや引用を継続し、Backspace で記号を削除します。Tab はフォーカス移動です。`markdown: false` を指定するとプレーンテキストになり、`markdownKeys` と `tokenClasses` は無効になります。
+
+## Markdown の装飾
+
+作成時に `tokenClasses: true` を指定すると意味別のクラスが付きます。ルートから `markdownTokenClasses` を読み込むと heading、strong、emphasis、linkText、url、code、mark、quote のクラス名を取得できます。CSS の適用範囲は親要素で絞ります。
+
+```css
+.draft .zudo-md-heading { font-weight: 700; }
+.draft .zudo-md-link { text-decoration: underline; }
+```

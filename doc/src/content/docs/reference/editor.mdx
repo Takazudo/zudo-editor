@@ -1,0 +1,25 @@
+---
+title: "createEditor and Editor"
+description: "Import createEditor from the package root to mount a browser editor."
+sidebar_position: 1
+---
+
+Import createEditor from the package root to mount a browser editor.
+
+## EditorOptions
+
+`createEditor(options: EditorOptions): Editor` requires a `parent: HTMLElement`. Initial `text` defaults to an empty string. Creation fixes the parent, initial text, `onChange(text: string)`, `markdown` (true), `tokenClasses` (false) and `markdownKeys` (`MarkdownKeys` is either `list-indent` or `continue-markup`). See [keyboard behavior](../guides/modes.mdx).
+
+## EditorConfig
+
+Pass these booleans at creation or to `configure(patch)`. Only `wrap` defaults to true. The others are `dark`, `lineNumbers` and `readOnly`. Omitted settings remain unchanged. Read-only blocks local edits, undo and redo, but allows selection and silent `applyExternal(text)`.
+
+## ContentAttributes
+
+`contentAttributes` accepts string values for the keys below. Omit it to preserve the map, supply a new map to replace it or pass `{}` to clear host overrides. See [accessible updates](../guides/state.mdx).
+
+`aria-label`, `aria-labelledby`, `aria-multiline`, `aria-required`, `aria-invalid`, `aria-describedby`, `autocorrect`, `autocomplete`, `autocapitalize`, `spellcheck`, `writingsuggestions`
+
+## Editor
+
+`getText()` returns LF text. Local changes call `onChange` with that text. `focus()` requests focus and `hasFocus()` returns a boolean. The host decides when to focus and save. Call `destroy()` to release the view, safely repeatable. See [editing methods](./selection.mdx).

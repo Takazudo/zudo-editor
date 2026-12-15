@@ -1,0 +1,20 @@
+---
+title: "複数のエディター"
+description: "履歴を分離するため個別にビューを作成します。"
+sidebar_position: 3
+---
+
+履歴を分離するため個別にビューを作成します。
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+const panes = ["Notes", "Draft"].map(label => createEditor({
+  parent: document.body.appendChild(document.createElement("div")),
+  contentAttributes: { "aria-label": label }
+}));
+panes[0].insert("Only in Notes");
+```
+
+## Preact
+
+[パッケージ検証用の例](https://github.com/Takazudo/zudo-editor/blob/main/fixtures/doc-cloud/src/editor-pane-slot.tsx)では ref で親要素を保持します。ページ ID に依存するエフェクトで作成し、クリーンアップ時に破棄します。本文は `applyExternal`、権限は `configure` を別々のエフェクトで呼んで反映します。保存用コールバックは ref で最新に保ちます。フレームワークの処理はアプリ側に閉じています。

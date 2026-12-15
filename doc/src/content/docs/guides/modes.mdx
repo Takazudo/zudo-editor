@@ -1,0 +1,20 @@
+---
+title: "Modes and keyboard"
+description: "Choose the keyboard preset when creating the editor."
+sidebar_position: 1
+---
+
+Choose the keyboard preset when creating the editor.
+
+Markdown is on by default. With `list-indent`, Enter at the end of a list item continues the list. Tab indents and Shift+Tab outdents list items.
+
+With `continue-markup`, Enter continues lists and quotes even mid-line. Backspace removes markup and Tab moves focus. Set `markdown: false` for plain text, which ignores both `markdownKeys` and `tokenClasses`.
+
+## Styling Markdown
+
+Enable `tokenClasses: true` to add semantic classes. Import `markdownTokenClasses` from the root for the heading, strong, emphasis, linkText, url, code, mark and quote class names. Scope your CSS to the parent.
+
+```css
+.draft .zudo-md-heading { font-weight: 700; }
+.draft .zudo-md-link { text-decoration: underline; }
+```

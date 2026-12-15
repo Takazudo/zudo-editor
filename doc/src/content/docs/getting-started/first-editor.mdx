@@ -1,0 +1,28 @@
+---
+title: "First editor"
+description: "Mount after the browser has created the document body."
+sidebar_position: 2
+---
+
+Mount after the browser has created the document body.
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+
+const parent = document.body.appendChild(document.createElement("div"));
+const editor = createEditor({
+  parent,
+  text: "# Draft",
+  contentAttributes: { "aria-label": "Article body" },
+  onChange: text => console.log(text),
+});
+editor.setSelection({ anchor: 7, head: 7 });
+editor.insert("\n");
+editor.focus();
+```
+
+The caret starts after Draft, then a newline is inserted. Type to see the whole document in the console. Call `editor.destroy()` on unmount and remove the parent yourself.
+
+## Replacing a textarea
+
+Pass the old value as `text`. A div has no form name, reset behavior or native required check. Keep a [form field](../recipes/form.mdx) for submission, move the accessible label to the editor and handle validation in the host.

@@ -1,0 +1,28 @@
+---
+title: "Form submission"
+description: "Use a hidden input to carry the current text on submit."
+sidebar_position: 1
+---
+
+Use a hidden input to carry the current text on submit.
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+const form = document.body.appendChild(document.createElement("form"));
+const body = form.appendChild(document.createElement("input"));
+body.type = "hidden";
+body.name = "body";
+body.defaultValue = "Draft";
+const editor = createEditor({
+  parent: form.appendChild(document.createElement("div")),
+  text: body.value,
+  contentAttributes: { "aria-label": "Draft" },
+  onChange: text => { body.value = text; }
+});
+form.addEventListener("reset", () => {
+  editor.applyExternal("Draft");
+  body.value = editor.getText();
+});
+```
+
+Check `new FormData(form).get("body")` after typing. Update the hidden field yourself after external changes. Validate before sending because hidden fields skip constraint validation.

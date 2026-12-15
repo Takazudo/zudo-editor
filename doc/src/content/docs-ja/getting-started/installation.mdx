@@ -1,0 +1,36 @@
+---
+title: "インストール"
+description: "リポジトリから 0.1.0 候補版をビルドしてアプリに導入します。"
+sidebar_position: 1
+---
+
+リポジトリから 0.1.0 候補版をビルドしてアプリに導入します。
+
+:::note[公開状況]
+2026 年 12 月 15 日時点で公開レジストリにあったのは `0.0.0-stage` のみです。以下のアーカイブを使ってください。
+:::
+
+[リポジトリ](https://github.com/Takazudo/zudo-editor) のルートで Node 24.19.0 と pnpm 12.26.0 を使います。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm pack:candidate
+```
+
+出力されたパスのファイルをブラウザアプリのルートに `editor.tgz` としてコピーし、そこで次のコマンドを実行します。ESM 対応のバンドラーを使ってください。
+
+```sh
+pnpm add ./editor.tgz @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
+```
+
+## 対応するピア依存関係
+
+プレーンテキストでも各パッケージをアプリ全体で 1 つに統一します。state が重複すると拡張機能を認識できない場合があります。
+
+- `@codemirror/commands@^6.10.4`
+- `@codemirror/lang-markdown@^6.5.0`
+- `@codemirror/language@^6.12.4`
+- `@codemirror/state@^6.7.1`
+- `@codemirror/view@^6.43.8`
+
+[最初のエディターを作る](./first-editor.mdx)

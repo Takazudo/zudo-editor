@@ -1,0 +1,28 @@
+---
+title: "最初のエディター"
+description: "ブラウザで body 要素が作られてからエディターを配置します。"
+sidebar_position: 2
+---
+
+ブラウザで body 要素が作られてからエディターを配置します。
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+
+const parent = document.body.appendChild(document.createElement("div"));
+const editor = createEditor({
+  parent,
+  text: "# Draft",
+  contentAttributes: { "aria-label": "Article body" },
+  onChange: text => console.log(text),
+});
+editor.setSelection({ anchor: 7, head: 7 });
+editor.insert("\n");
+editor.focus();
+```
+
+Draft の末尾にカーソルを合わせて改行します。入力するとコンソールに文書全体が表示されます。画面を閉じる際は `editor.destroy()` を呼び、親要素もアプリ側で削除します。
+
+## textarea からの移行
+
+元の値を `text` に渡します。div にはフォーム送信用の名前、リセット処理、必須チェックがありません。[送信用の欄](../recipes/form.mdx)を残し、エディターに読み上げ用の名前を付け、入力値はアプリで検証します。

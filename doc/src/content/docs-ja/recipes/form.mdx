@@ -1,0 +1,28 @@
+---
+title: "フォーム送信"
+description: "送信する本文を hidden の入力欄に保持します。"
+sidebar_position: 1
+---
+
+送信する本文を hidden の入力欄に保持します。
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+const form = document.body.appendChild(document.createElement("form"));
+const body = form.appendChild(document.createElement("input"));
+body.type = "hidden";
+body.name = "body";
+body.defaultValue = "Draft";
+const editor = createEditor({
+  parent: form.appendChild(document.createElement("div")),
+  text: body.value,
+  contentAttributes: { "aria-label": "Draft" },
+  onChange: text => { body.value = text; }
+});
+form.addEventListener("reset", () => {
+  editor.applyExternal("Draft");
+  body.value = editor.getText();
+});
+```
+
+入力後に `new FormData(form).get("body")` を確認します。外部更新後は hidden の値も同期してください。hidden は制約検証の対象外なので送信前にアプリで検証します。

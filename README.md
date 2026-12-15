@@ -1,8 +1,15 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Takazudo/zudo-editor/main/doc/public/img/brand/zudo-editor-lockup-white.svg">
+  <img src="https://raw.githubusercontent.com/Takazudo/zudo-editor/main/doc/public/img/brand/zudo-editor-lockup.svg" alt="Zudo Editor" width="340">
+</picture>
+
 # Zudo Editor
 
 A typed DOM editor for Markdown or plain text. The ESM package
 `@takazudo/zudo-editor` is MIT licensed. This is the 0.1.0 bootstrap
 candidate. Registry installation depends on maintainer approval.
+
+[Documentation](https://zudo-editor.zudolab.dev/) · [日本語](https://zudo-editor.zudolab.dev/ja/)
 
 ## Try a local archive
 

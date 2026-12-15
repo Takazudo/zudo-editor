@@ -1,0 +1,15 @@
+---
+title: "Selection and FormatOptions"
+description: "Measure positions in UTF-16 code units after normalizing line endings to LF."
+sidebar_position: 2
+---
+
+Measure positions in UTF-16 code units after normalizing line endings to LF.
+
+## Selection
+
+`getSelection()` returns the main range. Pass `{ anchor, head }` to `setSelection` with the fixed end first and the active end second. For `A😀B`, select the emoji with offsets 1 and 3. Reverse them to select backwards. Never split the surrogate pair at 2.
+
+## FormatOptions
+
+`insert(text)` replaces the selection. `replace(from, to, text)` edits a half-open range. Add a fourth argument with required `selection` in the resulting text and optional `scrollIntoView` to isolate an undo step and restore selection on redo. Invalid formatting boundaries throw `RangeError`. Both `undo()` and `redo()` report success as booleans. Try the [toolbar](../recipes/toolbar.mdx).
