@@ -35,7 +35,7 @@ it("allows rehearsal but blocks submission even with a digest on protected main"
 
 it.each([
   { repository: "someone/fork" }, { ref: "refs/tags/test" }, { head: "2".repeat(40) },
-  { sha: "short" }, { version: "1.0.0" }, { mode: "publish" },
+  { sha: "short" }, { version: version === "1.0.0" ? "1.0.1" : "1.0.0" }, { mode: "publish" },
 ])("rejects a mismatched target %j", patch => {
   expect(() => target({ ...dispatch, ...patch }, source)).toThrow();
 });
