@@ -31,7 +31,7 @@ function receive(next) {
 
 ## Switch documents
 
-With a local candidate archive, set an opaque `documentId` at creation. A different identity resets undo, selection and markers synchronously even for identical text. The same identity uses silent synchronization. Capture the signal before async work and discard results after cancellation.
+In 0.1.3, set an opaque `documentId` at creation. A different identity resets undo, selection and markers synchronously even for identical text. The same identity uses silent synchronization. Capture the signal before async work and discard results after cancellation.
 
 ```js
 const signal = field.signal;

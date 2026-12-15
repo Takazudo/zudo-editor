@@ -6,18 +6,18 @@
 # Zudo Editor
 
 A typed DOM editor for Markdown or plain text. The ESM package
-`@takazudo/zudo-editor` is MIT licensed. The first public release targets 0.1.2.
+`@takazudo/zudo-editor` is MIT licensed.
 
 [Documentation](https://zudo-editor.zudolab.dev/) · [日本語](https://zudo-editor.zudolab.dev/ja/)
 
 ## Install
 
-Check that `npm view @takazudo/zudo-editor@0.1.2 version` returns `0.1.2`
+Check that `npm view @takazudo/zudo-editor@0.1.3 version` returns `0.1.3`
 after publication. Until then, use the local archive below.
 The registry placeholder `0.0.0-stage` does not contain the editor.
 
 ```sh
-pnpm add @takazudo/zudo-editor@0.1.2 @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
+pnpm add @takazudo/zudo-editor@0.1.3 @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
 ```
 
 ## Try a local archive
@@ -85,7 +85,7 @@ editor.focus();
 See [development and compatibility](https://github.com/Takazudo/zudo-editor/blob/main/docs/development.md) and
 [extension decisions](https://github.com/Takazudo/zudo-editor/blob/main/docs/architecture.md) in the repository.
 
-## Document sessions (local candidate)
+## Document sessions
 
 Pass an opaque `documentId` at creation. Call `switchDocument(id, text)`
 synchronously. The same ID (`Object.is`) applies a silent external update.
@@ -114,7 +114,7 @@ same-document conflicts, validation, persistence and UI.
   Higher numbers run first, ties use array order. Return true to consume.
   Composition skips commands. Read-only needs explicit `allowReadOnly`.
 
-## Optional imports (local candidate)
+## Optional imports
 
 For `/editing` install peers @codemirror/autocomplete@6.20.4,
 @codemirror/search@6.7.3 and @codemirror/language-data@6.5.2.
@@ -140,7 +140,7 @@ and match highlighting. Without tools, find returns false. Vim handles keys
 before editor defaults. Each pane supplies its own :w callback. Read-only
 suspends Vim. Use `configure({vim:null})` to disable it.
 
-### Restore a draft in the local candidate
+### Restore a draft
 
 ```js
 editor.configure({
@@ -176,7 +176,7 @@ highest level sets data-severity on the marker. The tooltip and accessible
 status retain all messages. The host chooses colors, localized messages,
 status UI, document IDs, saved positions and file acceptance.
 
-### Style fenced code in the local candidate
+### Style fenced code
 
 Import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. With
 `tools: editingTools()` and `tokenClasses: true`, supported language parsers
