@@ -1,140 +1,89 @@
-# Zudo Editor release rehearsal
+# Stable npm releases
 
-The MIT bootstrap candidate was 0.1.0. Preserve that queue entry. The
-first public target is 0.1.1. The registry already has a 0.0.0-stage
-placeholder. Skip initial registration and verify queue and trust status
-with the maintainer before any submission.
+The first public target is 0.1.2. Leave the staged 0.1.0 and 0.1.1
+candidates untouched. The 0.0.0-stage placeholder is not a stable release.
+A public lookup cannot enumerate a private queue.
 
-## Rehearse
+## Authority and setup
 
-Use a clean main checkout after the CI push run succeeds. In GitHub Actions
-select **Editor release rehearsal**, branch main, mode **dry-run**, the
-full 40-character current main commit and exactly 0.1.1. Leave rehearsal ID and digest
-empty. The equivalent command from a synchronized checkout is
+A request to release a specific stable version authorizes the shared
+`l-make-release` procedure through direct publication unless the request
+limits the scope. A status check, rehearsal, PR or push alone never does.
+There is no recurring npm stage approval. Only a manual workflow dispatch
+in publish mode can write. Never publish from a local checkout.
 
-```sh
-gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run -f revision="$(git rev-parse HEAD)" -f version=0.1.1
-```
-
-The dispatch checks the current main SHA, the latest CI push result for it,
-source identity and registry. Re-runs require a new dispatch. Preparation
-has read-only access and no OIDC. It runs types and tests, builds one
-candidate, validates its export and peer boundaries and installs those
-bytes in both isolated Chromium hosts. It never calls a registry write
-command. Ordinary CI remains independent. Locally use the setup in
-[development](docs/development.md) and run `pnpm release:dry` from a
-clean checkout for the candidate and consumer checks only.
-
-Download the immutable editor-RUN-ATTEMPT artifact within three days.
-Verify the SHA-256 of editor.tgz against the job log and evidence.json,
-review the package inventory, name, version, revision, CI run ID and both
-passing entries. The GitHub artifact digest covers the transport archive.
-The candidate digest covers editor.tgz. The packer normalizes all staged files to 0644.
-
-## Owner decisions before any real release
-
-1. Verify control of @takazudo, publisher and reviewer roles and account
-   2FA. Confirm license, version, release notes and public access.
-   Protect main and the workflow against unauthorized
-   edits and ref dispatches, including other branches. Require independent
-   review and CI. Verify current protection before dispatch. Do not rely solely on a workflow filename to restrict
-   the ref.
-2. Review and integrate the exact source change on canonical main before
-   registration. Compare the approved archive with the main rehearsal and
-   record its revision, SHA-256 and SHA-512 integrity. Use the verified
-   tarball directly. Never publish the checkout or a private 0.0.0 build.
-   Preserve the API and five peer ranges.
-   Use repository.url `git+https://github.com/Takazudo/zudo-editor.git`,
-   registry `https://registry.npmjs.org` and access public. Rehearse again.
-3. If there is still no public package, confirm the name is available to the
-   owner. OIDC alone cannot create the trust binding for a nonexistent name.
-   After authorization a maintainer using a local npm session can run
-   `npm stage publish ./takazudo-zudo-editor-0.1.0.tgz --access=public --registry=https://registry.npmjs.org --ignore-scripts`
-   on the reviewed release bytes. This creates the package record and queues
-   a version. Installation waits for approval. Never store a CI token.
-   Local bootstrap does not establish Actions provenance.
-4. Use `npm stage list @takazudo/zudo-editor --json`, inspect the stage ID
-   with `npm stage view`, download and compare bytes and metadata. A maintainer
-   must approve with 2FA using `npm stage approve <stage-id>` or reject with
-   `npm stage reject <stage-id>`. Check access, version and intended tag first.
-   Do not stage an existing or queued version. npm enforces uniqueness across
-   both sets atomically. The CLI list command needs maintainer access and
-   does not itself exchange Actions OIDC credentials. The workflow checks
-   public versions, relies on registry rejection for queued collisions and
-   never retries a submission. Resolve an uncertain outcome in the queue.
-5. Only when ready for the next authorized version, configure npm package
-   settings → Trusted Publisher → GitHub Actions. Owner **Takazudo**,
-   repository **zudo-editor**, workflow **publish-zudo-editor.yml** located at
-   `.github/workflows/publish-zudo-editor.yml`. Leave Environment empty for
-   this workflow. Select stage-only access, with direct publishing and
-   dist-tag management disabled. Complete the first successful trusted
-   publish within **two days**. Allow time for promotion and confirm validation
-   in npm settings. Delete and recreate expired trust if necessary.
-
-## Future stage-only submission
-
-Use GitHub-hosted ubuntu-24.04, Node 24.19.0, integrity-checked npm 11.21.3
-and pnpm 12.26.0 for preparation. After review of a fresh dry run, a
-maintainer dispatches **stage** with the successful dry-run ID, same main SHA, version and approved
-archive SHA-256. The new preparation must reproduce it and pass again.
-The isolated stage job has only contents read and OIDC write. It downloads
-the current run's artifact by ID, validates its evidence hash, run, revision,
-inventory, release manifest and archive digest, rechecks main and the public
-registry, and invokes npm stage publish with provenance on the verified
-tarball. There is no rebuild in that job. No push, merge or tag triggers it.
-
-Before 2FA promotion inspect staged provenance and compare bytes. After
-approval verify npm view for the exact version, dist.integrity (SHA-512),
-dist.attestations, repository and dist-tags. Compare the downloaded registry
-tarball and use npm audit signatures in a clean consumer. Check that the
-provenance points to this workflow and commit. Stop on mismatch, reject
-pending work, investigate and revoke trust if compromised. For an already
-promoted regression pin the last good consumer version and follow the
-[rollback policy](docs/development.md). Publication does not migrate users.
-
-See [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/),
-[staged publishing](https://docs.npmjs.com/staged-publishing/) and
-[GitHub's package creation announcement](https://blog.github.com/changelog/2026-10-02-npm-staged-publishing-now-supports-creating-new-packages/).
+The owner configures npm Trusted Publisher for @takazudo/zudo-editor,
+GitHub owner Takazudo, repository zudo-editor, workflow filename
+`publish-zudo-editor.yml` under .github/workflows, environment blank.
+Enable **Allow npm publish**. Leave **Allow npm dist-tag** disabled.
+No token fallback, local credentials or macOS runner is required.
+Protect workflow changes and dispatch access, including on other branches.
+Keep main protected with a required PR, current verify and validate checks
+and no administrator bypass. Restrict who can push workflow changes.
+A filename binding alone does not restrict the Git ref.
 
 ## Version proposals
 
-The shared `l-make-release` skill follows this section. All builds, version
-preparation, archive checks and stage submission run on GitHub-hosted Ubuntu.
-There are no native carriers or Mac prerequisites. One-time trusted publisher
-setup and individual npm maintainer 2FA approval remain separate owner steps.
-
-1. Inspect current main, open release PRs, CHANGELOG.md and the public registry
-   (`npm view @takazudo/zudo-editor versions dist-tags --json`). Treat lookup
-   errors as unknown. A public 0.0.0-stage placeholder does not identify a
-   queued version. Before real preparation have the maintainer verify the
-   queue, rule out reuse and explicitly select a version under the
+1. Check clean status with `node scripts/release-plan.mjs status`. Inspect
+   open PRs, Unreleased notes, known pending versions and
+   `npm view @takazudo/zudo-editor versions dist-tags --json`. Stop on
+   unknown registry state or conflicts. Follow the
    [version policy](docs/development.md#change-and-release-policy).
-2. Every PR runs CI on the proposed merge revision. It simulates a patch in
-   a disposable clone, using synthetic notes only when Unreleased is empty.
-   The log records the diff, SHA-256 and both packed Chromium checks.
-   To repeat on Linux after development setup, use the clean status output
-   to supply the expected revision and base.
+2. PR CI simulates a patch in a disposable Linux clone. After development
+   setup repeat with `node scripts/release-plan.mjs rehearse "$revision" "$base" patch`.
+   Never commit simulation output or publish its tarball.
+3. For a real proposal use Actions → CI → Run workflow on main with its
+   full revision, current base and patch, minor, major or explicit stable
+   X.Y.Z. This requires real Unreleased notes. Verify the three-day
+   proposal-RUN-ATTEMPT artifact against the logged patch hash and revision.
+   Apply the checked proposal on a fresh topic branch after git apply --check.
+   Alternatively commit the notes on that branch and run
+   `node scripts/release-plan.mjs prepare "$(git rev-parse HEAD)" "$base" "$choice"`
+   there. Review the manifest, changelog, two fixture locks and guides.
+4. Run pnpm check and open a normal reviewed source PR. Merge under branch
+   policy and require both main push workflows to succeed at the merged SHA.
 
-   ```sh
-   node scripts/release-plan.mjs status
-   node scripts/release-plan.mjs rehearse "$revision" "$base" patch
-   ```
+## Exact-main dry-run
 
-3. For a separately authorized proposal, first land reviewed Unreleased
-   notes. In Actions select **CI → Run workflow**, main, its full SHA,
-   current version and `patch`, `minor`, `major` or an increasing stable X.Y.Z.
-   This runs `propose` and requires real notes. Review the three-day
-   proposal-RUN-ATTEMPT artifact against the logged patch digest and SHA.
-   Discard it if main moved. Only the manifest, changelog and two local
-   tarball versions in fixture locks should change. PR simulations are
-   test evidence only. Neither path pushes or grants submission authority.
-4. On a fresh topic branch at that SHA in a hosted Linux workspace, inspect
-   the patch, run `git apply --check proposal.patch` then `git apply proposal.patch`
-   (keep the patch outside the checkout). Alternatively generate the same
-   edits with `node scripts/release-plan.mjs prepare "$revision" "$base" "$choice"`.
-   Review bootstrap wording and version examples, run `pnpm check`, and open
-   a normal source PR with the approved changes. Require review and green CI.
-5. After authorized merge and main CI, use **Rehearse** above with the
-   actual merged version in place of the example. Only that
-   exact-main dry-run can supply the reviewed archive for a separately
-   authorized protected stage. Promotion still requires maintainer 2FA.
+Use GitHub-hosted Ubuntu 24.04, Node 24.19.0, pnpm 12.26.0 and
+integrity-pinned npm 11.21.3. From a synchronized clean main checkout run
+
+```sh
+revision=$(git rev-parse HEAD)
+version=$(node -p "require('./package.json').version")
+gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run \
+  -f revision="$revision" -f version="$version"
+```
+
+Wait for the exact dispatch. Require successful preparation and skipped
+publication. Download editor-RUN-1 within three days. Verify evidence.json
+against the workflow run ID, SHA, version, main CI run, inventory, both
+packed Chromium results and editor.tgz SHA-256. The artifact ZIP has its
+own digest. Use the tarball digest below. A dry-run-only request ends here.
+
+## Direct publication
+
+For an authorized release set rehearsal to that successful dry-run ID
+and digest to its verified lowercase tarball SHA-256. Dispatch once.
+
+```sh
+gh workflow run publish-zudo-editor.yml --ref main -f mode=publish \
+  -f revision="$revision" -f version="$version" \
+  -f rehearsal="$rehearsal" -f digest="$digest"
+```
+
+Read-only preparation repeats the checks and compares the archives byte
+for byte. Only the isolated publisher has OIDC write permission. It checks
+the current main, evidence, archive and public registry again. The version
+must exceed all prior stable versions. Only the bootstrap placeholder is
+ignored. npm publishes the exact archive with public access, provenance
+and --tag latest in one operation. No separate tag permission is needed.
+
+Require successful publish and readback steps. Verify registry version,
+latest, SHA-512 integrity and SLSA subject, workflow and revision. These
+are metadata checks, not independent signature verification. Record the
+public evidence before closing delivery. If any outcome is ambiguous,
+including propagation delay, stop and reconcile with read-only registry
+queries and the run log. Never retry publication or move latest to repair
+a mismatch. Keep consumers pinned to known-good bytes for rollback and
+prepare a reviewed forward fix at a new version if needed.
