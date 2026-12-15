@@ -1,4 +1,4 @@
-name: Editor release rehearsal
+name: Editor release
 on:
   workflow_dispatch:
     inputs:
@@ -11,16 +11,16 @@ on:
         required: true
         type: string
       mode:
-        description: Stage requires a separate approved release change
+        description: Publish only for an authorized stable release
         type: choice
-        options: [dry-run, stage]
+        options: [dry-run, publish]
         default: dry-run
         required: true
       rehearsal:
-        description: Successful dry-run ID required for stage
+        description: Successful dry-run ID required for publish
         type: string
       digest:
-        description: Previous dry-run archive SHA-256 required for stage
+        description: Previous dry-run archive SHA-256 required for publish
         type: string
 permissions: {}
 concurrency:
@@ -61,18 +61,22 @@ jobs:
           MAIN_SHA=$(gh api repos/Takazudo/zudo-editor/commits/main --jq .sha) node scripts/release-target.mjs
           run=$(gh api "repos/Takazudo/zudo-editor/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | select(.status=="completed" and .conclusion=="success") | .id')
           [[ "$run" =~ ^[0-9]+$ ]]
+          docs=$(gh api "repos/Takazudo/zudo-editor/actions/workflows/docs.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | select(.status=="completed" and .conclusion=="success") | .id')
+          [[ "$docs" =~ ^[0-9]+$ ]]
+          node scripts/registry-check.mjs before
           echo "ci=$run" >> "$GITHUB_OUTPUT"
       - name: Require a successful dry-run on this revision
-        if: inputs.mode == 'stage'
+        if: inputs.mode == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$REHEARSAL" =~ ^[1-9][0-9]*$ ]]
+          test "$REHEARSAL" != "$GITHUB_RUN_ID"
           gh api "repos/Takazudo/zudo-editor/actions/runs/$REHEARSAL" | jq -e '
             .event=="workflow_dispatch" and .head_branch=="main" and .head_sha==env.GITHUB_SHA and
             .path==".github/workflows/publish-zudo-editor.yml" and .run_attempt==1 and .conclusion=="success"'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: inputs.mode == 'stage'
+        if: inputs.mode == 'publish'
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.rehearsal }}
@@ -80,10 +84,12 @@ jobs:
           path: ${{ runner.temp }}/approved
           digest-mismatch: error
       - name: Match approved rehearsal
-        if: inputs.mode == 'stage'
+        if: inputs.mode == 'publish'
+        env:
+          CI_RUN: ${{ steps.ci.outputs.ci }}
         working-directory: ${{ runner.temp }}/approved
         run: |
-          jq -e '.mode=="dry-run" and .run==env.REHEARSAL and .sha==env.GITHUB_SHA and
+          jq -e '.mode=="dry-run" and .ci==env.CI_RUN and .attempt=="1" and .run==env.REHEARSAL and .sha==env.GITHUB_SHA and
             .version==env.VERSION and .digest==env.APPROVED' evidence.json
           echo "$APPROVED  editor.tgz" | sha256sum --check
       - run: bash scripts/setup-release-npm.sh
@@ -98,6 +104,9 @@ jobs:
           pnpm typecheck
           pnpm test
           pnpm release:dry
+      - name: Require identical candidate bytes
+        if: inputs.mode == 'publish'
+        run: cmp "$RUNNER_TEMP/approved/editor.tgz" "$RUNNER_TEMP/candidate/editor.tgz"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -105,10 +114,10 @@ jobs:
           path: ${{ runner.temp }}/candidate
           if-no-files-found: error
           retention-days: 3
-  stage:
+  publish:
     needs: prepare
     if: >-
-      inputs.mode == 'stage' && github.ref_protected &&
+      inputs.mode == 'publish' && github.ref_protected &&
       github.ref == 'refs/heads/main' && github.repository == 'Takazudo/zudo-editor' &&
       github.sha == inputs.revision && inputs.digest != '' &&
       needs.prepare.outputs.digest == inputs.digest && needs.prepare.outputs.artifact != ''
@@ -137,7 +146,7 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
       - run: bash scripts/setup-release-npm.sh
-      - name: Check evidence and stage the exact archive
+      - name: Check evidence and publish the exact archive
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/candidate
         run: |
@@ -151,4 +160,8 @@ jobs:
           for key in $(compgen -e); do
             case "${key,,}" in npm_config_*|node_options|node_path) unset "$key" ;; esac
           done
-          npm stage publish ./editor.tgz --registry=https://registry.npmjs.org --access=public --provenance --ignore-scripts --userconfig="$(mktemp)" --globalconfig="$(mktemp)"
+          npm publish ./editor.tgz --tag latest --fetch-retries=0 --registry=https://registry.npmjs.org --access=public --provenance --ignore-scripts --userconfig="$(mktemp)" --globalconfig="$(mktemp)"
+      - name: Verify public latest, integrity and provenance
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
+        run: node scripts/registry-check.mjs after

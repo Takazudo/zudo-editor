@@ -12,3 +12,4 @@ target({
   repository: env.GITHUB_REPOSITORY, ref: env.GITHUB_REF, head: env.MAIN_SHA, sha: env.REVISION,
   version: env.VERSION, mode: env.MODE, protectedRef: env.GITHUB_REF_PROTECTED, approved: env.APPROVED,
 }, JSON.parse(readFileSync("package.json")));
+assert.equal(env.GITHUB_REF_PROTECTED, "true");

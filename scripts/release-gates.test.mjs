@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { available, hash, name, releasable, repo, target, verifyEvidence } from "./release-gates.mjs";
+import { published, provenance, available, hash, name, releasable, repo, target, verifyEvidence } from "./release-gates.mjs";
 
 const source = JSON.parse(readFileSync("package.json"));
 const sha = "1".repeat(40);
@@ -23,7 +23,7 @@ it("allows rehearsal but blocks submission even with a digest on protected main"
   const legacy = { ...source, private: true, version: "0.0.0" };
   const dry = { ...dispatch, version: legacy.version };
   target(dry, legacy);
-  expect(() => target({ ...dry, mode: "stage", protectedRef: "true", approved: record.digest }, legacy)).toThrow();
+  expect(() => target({ ...dry, mode: "publish", protectedRef: "true", approved: record.digest }, legacy)).toThrow();
   expect(() => releasable({ ...legacy, private: false }, legacy.version)).toThrow();
   expect(() => releasable({ ...source, private: true }, version)).toThrow();
   expect(() => releasable({ ...source, license: "other" }, version)).toThrow();
@@ -35,13 +35,13 @@ it("allows rehearsal but blocks submission even with a digest on protected main"
 
 it.each([
   { repository: "someone/fork" }, { ref: "refs/tags/test" }, { head: "2".repeat(40) },
-  { sha: "short" }, { version: version === "1.0.0" ? "1.0.1" : "1.0.0" }, { mode: "publish" },
+  { sha: "short" }, { version: version === "1.0.0" ? "1.0.1" : "1.0.0" }, { mode: "stage" },
 ])("rejects a mismatched target %j", patch => {
   expect(() => target({ ...dispatch, ...patch }, source)).toThrow();
 });
 
 it("requires protected main and exact public metadata", () => {
-  const stage = { ...dispatch, version: release.version, mode: "stage", approved: record.digest };
+  const stage = { ...dispatch, version: release.version, mode: "publish", approved: record.digest };
   expect(() => target(stage, release)).toThrow();
   target({ ...stage, protectedRef: "true" }, release);
   for (const patch of [{ name: "other" }, { repository: {} }, { publishConfig: {} }]) {
@@ -50,7 +50,7 @@ it("requires protected main and exact public metadata", () => {
 });
 
 it("rejects an existing version or a missing registry history", () => {
-  available({ name, versions: { "0.9.0": {} } }, release.version);
+  available({ name, "dist-tags": { latest: "0.9.0" }, versions: { "0.9.0": {} } }, release.version);
   expect(() => available({ name, versions: { "1.0.0": {} } }, release.version)).toThrow();
   expect(() => available({ name, versions: {} }, release.version)).toThrow();
 });
@@ -64,4 +64,46 @@ it("checks bytes, unique files and complete same-run evidence", () => {
   }
   expect(() => verifyEvidence(record, record, Buffer.from("changed"), files)).toThrow();
   expect(() => verifyEvidence(record, record, archive, [...files, ...files])).toThrow();
+});
+
+it("permits bootstrap and numeric increases, blocks prereleases, reuse and rollback", () => {
+  const registry = latest => ({ name, "dist-tags": { latest }, versions: { [latest]: {} } });
+  const bootstrap = registry("0.0.0-stage");
+  available(bootstrap, "0.1.2");
+  available(registry("0.1.9"), "0.1.10");
+  for (const bad of ["0.1.2-alpha", "0.1.2+build", "0.01.2", "0.0.0", "1.0.99999999999999999"]) {
+    expect(() => available(bootstrap, bad)).toThrow();
+  }
+  for (const prior of ["0.1.2", "0.2.0", "1.0.0", "0.2.0-beta"]) {
+    expect(() => available(registry(prior), "0.1.2")).toThrow();
+  }
+  const drift = registry("0.1.1");
+  drift.versions["0.1.3"] = {};
+  expect(() => available(drift, "0.1.2")).toThrow();
+  expect(() => available({ ...bootstrap, "dist-tags": {} }, "0.1.2")).toThrow();
+});
+
+it("requires matching latest, package integrity and workflow provenance", async () => {
+  const { createHash } = await import("node:crypto");
+  const digest = createHash("sha512").update(archive).digest();
+  const predicateType = "https://slsa.dev/provenance/v1";
+  const url = "https://registry.npmjs.org/-/npm/v1/attestations/test";
+  const dist = { integrity: "sha512-" + digest.toString("base64"), attestations: { url, provenance: { predicateType } } };
+  const data = { name, "dist-tags": { latest: version }, versions: { [version]: { name, version, dist } } };
+  expect(published(data, version, archive)).toBe(url);
+  expect(() => published(data, version, Buffer.from("wrong"))).toThrow();
+  expect(() => published({ ...data, "dist-tags": { latest: "other" } }, version, archive)).toThrow();
+  const workflow = { repository: "https://github.com/" + repo, ref: "refs/heads/main", path: ".github/workflows/publish-zudo-editor.yml" };
+  const statement = {
+    predicateType, subject: [{ digest: { sha512: digest.toString("hex") } }],
+    predicate: { buildDefinition: { externalParameters: { workflow }, resolvedDependencies: [{ digest: { gitCommit: sha } }] } },
+  };
+  const proof = () => ({ attestations: [{ predicateType, bundle: { dsseEnvelope: {
+    payload: Buffer.from(JSON.stringify(statement)).toString("base64"),
+  } } }] });
+  provenance(proof(), archive, sha);
+  expect(() => provenance(proof(), archive, "other")).toThrow();
+  expect(() => provenance({ attestations: [] }, archive, sha)).toThrow();
+  workflow.ref = "refs/heads/other";
+  expect(() => provenance(proof(), archive, sha)).toThrow();
 });

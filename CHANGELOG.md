@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-## 0.1.1
+- Target the first public stable release with the typed editor, DOM-free
+  document helper and the same five CodeMirror peers.
+- Publish verified Linux builds with provenance and set latest in the same
+  operation. Keep the earlier staged candidates unpromoted.
+
+## 0.1.1 — Staged, not promoted
 
 - Prepare the first public npm version with the typed ESM editor, DOM-free
   document helper and five external CodeMirror peers from the bootstrap candidate.
