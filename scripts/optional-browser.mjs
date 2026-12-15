@@ -39,6 +39,7 @@ export async function optionalBrowser(tarball, root) {
     await page.addScriptTag({ content: result[0].output[0].code });
     await page.evaluate(() => {
       window.modes = [[], []];
+      window.changes = [];
       window.saves = [0, 0];
       window.events = [];
       window.panes = Array.from(document.querySelectorAll("section"), (parent, i) =>
@@ -54,11 +55,14 @@ export async function optionalBrowser(tarball, root) {
             () => saves[i]++,
             (mode) => modes[i].push(mode),
           ),
-          onPaste: () => {
+          onChange: (value) => changes.push(value),
+          onPaste: (event) => {
+            if (!event.clipboardData && window.fallback) return false;
             events.push("paste");
             return true;
           },
-          onDrop: (_, offset) => {
+          onDrop: (event, offset) => {
+            if (event.dataTransfer.files.length) return false;
             events.push(offset);
             return true;
           },
@@ -242,6 +246,49 @@ export async function optionalBrowser(tarball, root) {
     await page.keyboard.press("Enter");
     assert.equal(await page.evaluate(() => events.filter((e) => e === "command").length), 1);
     assert.deepEqual(await page.evaluate(() => saves), [2, 1]);
+    await page.evaluate(() => {
+      panes[0].configure({ vim: null });
+      window.fallback = true;
+      window.fileDrop = () => {
+        const el = document.querySelector(".cm-content"),
+          rect = el.getBoundingClientRect();
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(["old"], "sample.txt", { type: "text/plain" }));
+        el.dispatchEvent(
+          new DragEvent("drop", {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.x + 5,
+            clientY: rect.y + 7,
+            dataTransfer: transfer,
+          }),
+        );
+      };
+      fileDrop();
+    });
+    await page.waitForFunction(() => panes[0].getText().includes("old"), null, { timeout: 2000 });
+    await page.evaluate(() => {
+      changes.length = 0;
+      fileDrop();
+      panes[0].switchDocument("fresh", "fresh");
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }));
+      const target = document.querySelector("textarea");
+      target.value = "stale";
+      panes[0].switchDocument("final", "final", { selection: { anchor: 0, head: 3 } });
+    });
+    // Allow native file reads and delayed clipboard capture to finish.
+    await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(() => [panes[0].getText(), changes]), ["final", []]);
+    await page.evaluate(() => {
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }));
+      document.querySelector("textarea").value = "live";
+    });
+    await page.waitForFunction(() => panes[0].getText() === "liveal", null, { timeout: 2000 });
+    assert.deepEqual(await page.evaluate(() => changes), ["liveal"]);
     await page.evaluate(() => panes.forEach((e) => e.destroy()));
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))),

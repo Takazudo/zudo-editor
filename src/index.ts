@@ -11,6 +11,8 @@ import {
   listHangingIndent,
   markdownListIndent,
   sessionState,
+  dropFiles,
+  clipboardFallback,
   headingLevels,
   selectedText,
 } from "./internal/index.js";
@@ -292,11 +294,14 @@ export function createEditor({
   function stateFor(body: string, selection?: Selection) {
     const lifetime = generation;
     const handlers = EditorView.domEventHandlers({
-      paste: (event, v) => !v.state.readOnly && !v.compositionStarted && !!onPaste?.(event),
-      drop: (event, v) =>
-        !v.state.readOnly &&
-        !v.compositionStarted &&
-        !!onDrop?.(event, v.posAtCoords({ x: event.clientX, y: event.clientY })),
+      paste: (event, v) =>
+        !v.state.readOnly && !v.compositionStarted && (!!onPaste?.(event) || lifetime.signal.aborted),
+      drop(event, v) {
+        if (v.state.readOnly) return true;
+        if (!v.compositionStarted && onDrop?.(event, v.posAtCoords({ x: event.clientX, y: event.clientY })))
+          return true;
+        return lifetime.signal.aborted || dropFiles(v, event, lifetime.signal);
+      },
       contextmenu: (event, v) =>
         !!onContextMenu?.(
           event,
@@ -316,6 +321,7 @@ export function createEditor({
       body,
       [
         Prec.highest(handlers),
+        clipboardFallback(onPaste),
         tracker.plugin,
         scope.of(settings(config, tracker, useMarkdown)),
         history(),

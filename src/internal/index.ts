@@ -243,3 +243,82 @@ export function tracking() {
   ];
   return { marks, plugin, diagnostics, refresh };
 }
+
+// A native file read can outlive the current document even though the
+// editor DOM stays mounted. Own the asynchronous part of the fallback.
+export function dropFiles(view: EditorView, event: DragEvent, signal: AbortSignal) {
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (!files.length) return false;
+  const { doc } = view.state;
+  const from = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  const reads = files.map(async (file) => {
+    try {
+      const text = await file.text();
+      return /[\x00-\x08\x0e-\x1f]{2}/.test(text) ? null : text;
+    } catch {
+      return null;
+    }
+  });
+  void Promise.all(reads).then((parts) => {
+    if (signal.aborted || view.state.readOnly || view.state.doc !== doc) return;
+    const insert = view.state.toText(parts.filter((part) => part !== null).join("\n"));
+    if (!insert.length) return;
+    view.focus();
+    if (signal.aborted || view.state.readOnly || view.state.doc !== doc) return;
+    view.dispatch({
+      changes: { from, insert },
+      selection: { anchor: from, head: from + insert.length },
+      userEvent: "input.drop",
+    });
+  });
+  return true;
+}
+
+// Browsers without clipboardData paste into a temporary native control.
+// Keep its focus and pending read scoped to this plugin's lifetime.
+export function clipboardFallback(onPaste?: (event: ClipboardEvent) => boolean) {
+  return ViewPlugin.define((view) => {
+    let cancel = () => {};
+    function capture(event: ClipboardEvent) {
+      if (event.clipboardData || event.defaultPrevented || !view.contentDOM.contains(event.target as Node))
+        return;
+      event.stopImmediatePropagation();
+      if (view.state.readOnly || (!view.compositionStarted && onPaste?.(event)) || !active) {
+        event.preventDefault();
+        return;
+      }
+      cancel();
+      const { doc } = view.state;
+      const target = view.dom.ownerDocument.createElement("textarea");
+      target.style.cssText = "position:fixed;left:-10000px;top:0";
+      view.dom.append(target);
+      const timer = setTimeout(() => {
+        const value = target.value;
+        const focused = target.ownerDocument.activeElement === target;
+        cancel();
+        if (focused) view.focus();
+        if (active && value && view.state.doc === doc && !view.state.readOnly) {
+          view.dispatch(view.state.replaceSelection(value), {
+            userEvent: "input.paste",
+            scrollIntoView: true,
+          });
+        }
+      }, 50);
+      cancel = () => {
+        clearTimeout(timer);
+        target.remove();
+        cancel = () => {};
+      };
+      target.focus();
+    }
+    let active = true;
+    view.dom.addEventListener("paste", capture, true);
+    return {
+      destroy() {
+        active = false;
+        view.dom.removeEventListener("paste", capture, true);
+        cancel();
+      },
+    };
+  });
+}
