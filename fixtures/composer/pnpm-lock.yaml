@@ -201,8 +201,8 @@ packages:
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@takazudo/zudo-editor@file:editor.tgz':
-    resolution: {integrity: sha512-l9g1pdnGBAXA5VzjOzoxTDAkmN3NeyeK+Y4Pr4e7MsfO9TjwCdU9eCmy79npQVi1nHAfseLJ9eOprtzf/MDJgg==, tarball: file:editor.tgz}
-    version: 0.0.0
+    resolution: {integrity: sha512-fMS3mHQU31z9yQNgANborNY/+8DyWjca7mPDtyXlNjs54ySySEKJ9pP4Yuj8T3ZE2W1lT7l5Z2n9NxvoSBQtng==, tarball: file:editor.tgz}
+    version: 0.1.0
     peerDependencies:
       '@codemirror/commands': ^6.10.4
       '@codemirror/lang-markdown': ^6.5.0

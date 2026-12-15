@@ -22,6 +22,7 @@ verifyEvidence(JSON.parse(evidence), {
 }, bytes, tar("-tzf", archive).trim().split("\n").sort());
 const manifest = JSON.parse(tar("-xOf", archive, "package/package.json"));
 releasable(manifest, env.VERSION);
+assert.equal(tar("-xOf", archive, "package/LICENSE"), readFileSync("LICENSE", "utf8"));
 assert.equal(manifest.license, JSON.parse(readFileSync("package.json")).license);
 const response = await fetch(registry + "/@takazudo%2fzudo-editor", { redirect: "error", signal: AbortSignal.timeout(15000) });
 assert.equal(response.status, 200, "existing public package required");

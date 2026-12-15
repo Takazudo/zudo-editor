@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Usage: node scripts/pack.mjs [--out <directory>]
-// Builds the private candidate in a fresh directory, packs it with npm and inspects the archive.
+// Usage: node scripts/pack.mjs [--private] [--out <directory>]
+// Builds the candidate in a fresh directory, packs it with npm and inspects the archive.
 import { createCandidate } from "./pack-lib.mjs";
 
 const outIndex = process.argv.indexOf("--out");
 const out = outIndex === -1 ? undefined : process.argv[outIndex + 1];
-const summary = await createCandidate(out);
+const summary = await createCandidate(out, process.argv.includes("--private"));
 for (const entry of summary.entries) console.log(`${String(entry.size).padStart(7)}  ${entry.path}`);
 console.log(`tarball   ${summary.tarball}`);
 console.log(`size      ${summary.sizeBytes} bytes (unpacked ${summary.unpackedBytes})`);

@@ -28,11 +28,13 @@ export function target({ repository, ref, head, sha, version, mode, protectedRef
 export function releasable(pkg, version) {
   assert.equal(pkg.name, name);
   assert.equal(pkg.version, version);
+  assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   assert.notEqual(version, "0.0.0", "unversioned");
   assert.equal(pkg.private, false, "explicit public decision required");
   assert.equal(pkg.repository?.url, url);
   assert.deepEqual(pkg.publishConfig, { registry, access: "public" });
-  assert.ok(pkg.license && pkg.license !== "UNLICENSED", "license decision required");
+  assert.equal(pkg.license, "MIT", "expected MIT license");
+  assert.equal(pkg.author, "Takeshi Takatsudo");
 }
 
 export function verifyEvidence(record, expected, bytes, inventory) {

@@ -8,11 +8,14 @@ pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm pack:private
+pnpm pack:candidate
 pnpm exec playwright install --only-shell chromium
 pnpm verify:pack
 pnpm check
 ```
+
+Use `pnpm pack:private` only for a private 0.0.0 development build.
+The public verification lane rejects that archive.
 
 The final command combines types, lightweight tests, build and packed
 verification. Linux CI installs browser dependencies with --with-deps.

@@ -1,7 +1,11 @@
 {
   "name": "@takazudo/zudo-editor",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
+  "license": "MIT",
+  "author": "Takeshi Takatsudo",
+  "description": "Typed DOM editor for Markdown and plain text with a standalone document helper.",
+  "files": ["dist", "README.md", "LICENSE"],
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -19,7 +23,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "pack:private": "node scripts/pack.mjs",
+    "pack:private": "node scripts/pack.mjs --private",
+    "pack:candidate": "node scripts/pack.mjs",
     "verify:pack": "node scripts/verify-pack.mjs",
     "build": "node scripts/build.mjs",
     "fixture:composer": "node scripts/verify-pack.mjs --only composer",

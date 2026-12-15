@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Usage: node scripts/verify-pack.mjs [--out <directory>] [--only <consumers>] [--browser <browsers>]
 //
-// Heavy, explicit verification of the private candidate: clean build, pack, inspect,
+// Heavy, explicit verification of the candidate: clean build, pack, inspect,
 // packaging fault injection, isolated consumer installs from the same tarball,
 // typechecks, Vite builds and a headless browser run (Chromium by default, WebKit with
 // --browser webkit or chromium,webkit) of each built consumer. Every requested
@@ -212,6 +212,10 @@ async function prepareConsumer(name, tarball, work) {
   const lock = await readFile(lockPath, "utf8");
   const local = /sha512-[A-Za-z0-9+/=]+(?=, tarball: file:editor\.tgz})/g;
   if (lock.match(local)?.length !== 1) throw new Error("Expected exactly one local archive integrity");
+  const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
+  if (!lock.includes("tarball: file:editor.tgz}\n    version: " + source.version + "\n")) {
+    throw new Error("Local archive version in fixture lock does not match source");
+  }
   const integrity = createHash("sha512").update(await readFile(tarball)).digest("base64");
   await writeFile(lockPath, lock.replace(local, "sha512-" + integrity));
 
@@ -246,6 +250,10 @@ async function prepareConsumer(name, tarball, work) {
     await writeFile(join(evidence, "resolve-check.json"), check.output);
     const parsed = JSON.parse(check.output);
     result.resolution = parsed.report;
+    const installed = parsed.report.manifest;
+    if (installed.private !== source.private || installed.version !== source.version || installed.license !== source.license) {
+      throw new Error("Installed candidate metadata differs from source");
+    }
     if (check.status !== 0) throw new Error(parsed.errors.join("\n"));
   }, steps);
 
