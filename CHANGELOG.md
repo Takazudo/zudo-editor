@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1
+
 - Prepare the first public npm version with the typed ESM editor, DOM-free
   document helper and five external CodeMirror peers from the bootstrap candidate.
 - Add bilingual guides and API documentation, including archive installation
