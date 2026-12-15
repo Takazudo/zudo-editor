@@ -24,7 +24,8 @@
     "build": "node scripts/build.mjs",
     "fixture:composer": "node scripts/verify-pack.mjs --only composer",
     "fixture:doc-cloud": "node scripts/verify-pack.mjs --only doc-cloud",
-    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:pack"
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:pack",
+    "release:dry": "node scripts/rehearse.mjs"
   },
   "peerDependencies": {
     "@codemirror/commands": "^6.10.4",
@@ -47,5 +48,13 @@
     "@types/node": "24.10.1"
   },
   "packageManager": "pnpm@12.26.0",
-  "types": "./dist/index.d.ts"
+  "types": "./dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-editor.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  }
 }
