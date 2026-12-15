@@ -40,9 +40,23 @@ export default defineConfig(
     tocToggle: true,
     dynamicPageTransition: true,
     footer: { links: [], copyright: "Copyright © 2026 Takeshi Takatsudo. Built with zudo-doc." },
+    chromeBindingsModule: "./src/chrome-bindings.ts",
+    siteTreeNavSecondary: ["changelog"],
+    translations: {
+      en: { "nav.recipes": "Recipes" },
+      ja: {
+        "nav.gettingStarted": "はじめに",
+        "nav.guides": "使い方",
+        "nav.reference": "API リファレンス",
+        "nav.recipes": "実装例",
+      },
+    },
     headerNav: [
-      { label: "Getting Started", path: "/docs/getting-started", categoryMatch: "getting-started" },
-      { label: "Reference", path: "/docs/reference", categoryMatch: "reference" },
+      { label: "Getting Started", labelKey: "nav.gettingStarted", path: "/docs/getting-started", categoryMatch: "getting-started" },
+      { label: "Guides", labelKey: "nav.guides", path: "/docs/guides", categoryMatch: "guides" },
+      { label: "Reference", labelKey: "nav.reference", path: "/docs/reference", categoryMatch: "reference" },
+      { label: "Recipes", labelKey: "nav.recipes", path: "/docs/recipes", categoryMatch: "recipes" },
+      { label: "Changelog", path: "/docs/changelog", categoryMatch: "changelog" },
     ],
     headerRightItems: [
       { type: "component", component: "github-link" },

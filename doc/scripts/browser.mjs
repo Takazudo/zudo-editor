@@ -12,7 +12,89 @@ try {
   });
   page.on("pageerror", error => failures.push(error.message));
   for (const locale of ["", "/ja"]) {
-    for (const path of ["/", "/docs/getting-started/", "/docs/reference/editor/"]) {
+    const sections = ["getting-started", "guides", "reference", "recipes", "changelog"];
+    const labels = locale
+      ? ["はじめに", "使い方", "API リファレンス", "実装例", "Changelog"]
+      : ["Getting Started", "Guides", "Reference", "Recipes", "Changelog"];
+    const docs = locale + "/docs/";
+    const header = page.locator("[data-nav-item]");
+    const menu = page.getByRole("button", { name: "Open sidebar" });
+    async function checkLinks(links) {
+      assert.deepEqual(await links.allInnerTexts(), labels);
+      assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.pathname)),
+        sections.map(section => docs + section));
+    }
+    async function checkScope(section) {
+      const active = page.locator('[data-nav-item][aria-current="page"]');
+      await page.locator(`[data-nav-category="${section}"][aria-current="page"]`).first()
+        .waitFor({ state: "attached" });
+      assert.equal(await active.count(), 1);
+      const mobile = page.viewportSize().width < 1024;
+      if (!mobile) {
+        assert(await active.isVisible());
+        const color = link => link.evaluate(node => getComputedStyle(node).color);
+        assert.notEqual(await color(active), await color(page.locator('[data-nav-item]:not([aria-current="page"])').first()));
+      }
+      const scope = page.locator(mobile
+        ? "header [data-sidebar-scope]" : "[data-sidebar-scope]:not(header *)").first();
+      await scope.locator(`a[href="${docs + section}"]`).first().waitFor();
+      assert.equal(await page.locator("[data-sidebar-scope-toolbar]").count(), 0);
+      const paths = await scope.locator("a:visible").evaluateAll(nodes => nodes.map(a => a.pathname));
+      assert(paths.every(path => path === docs + section || path.startsWith(docs + section + "/")));
+    }
+
+    await page.goto(locale + "/");
+    await checkLinks(header);
+    const grid = page.locator("[data-site-nav]");
+    assert.deepEqual(await grid.locator("[data-site-tree-root]").evaluateAll(
+      nodes => nodes.map(node => node.dataset.siteTreeRoot)), sections.slice(0, 4));
+    const utility = page.locator("[data-home-secondary-nav]");
+    assert.equal(await utility.locator("a").count(), 1);
+    assert.equal((await utility.innerText()).trim(), "Changelog");
+    assert.equal(await utility.locator("a").getAttribute("href"), docs + "changelog");
+    for (const width of [1023, 1024]) {
+      await page.setViewportSize({ width, height: 820 });
+      assert.equal(await menu.isVisible(), width < 1024);
+      assert.equal(await header.first().isVisible(), width >= 1024);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const box = await grid.boundingBox();
+      assert((await utility.boundingBox()).y >= box.y + box.height - 1);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.goto(docs + "guides/modes/");
+    await checkScope("guides");
+    await header.nth(2).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/docs\/reference\/?$/);
+    await checkScope("reference");
+    await page.goBack();
+    await checkScope("guides");
+    await page.goForward();
+    await checkScope("reference");
+    for (const section of sections) {
+      await header.nth(sections.indexOf(section)).click();
+      await page.waitForURL(url => url.pathname.replace(/\/$/, "") === docs + section);
+      await checkScope(section);
+      assert.equal(await page.title(), labels[sections.indexOf(section)] + " | zudo-editor");
+    }
+
+    await page.setViewportSize({ width: 375, height: 820 });
+    await page.goto(docs + "guides/modes/");
+    await menu.click();
+    await checkScope("guides");
+    await page.getByRole("button", { name: locale ? "メインメニューに戻る" : "Back to main menu" }).click();
+    const links = page.locator(`header a[href^="${docs}"]:visible`);
+    await links.nth(4).waitFor();
+    await checkLinks(links);
+    await page.screenshot({ animations: "disabled", path: `screenshots/${locale ? "ja" : "en"}-menu.png` });
+    await links.last().click();
+    await page.waitForURL(/docs\/changelog\/?$/);
+    await menu.click();
+    await checkScope("changelog");
+    await page.screenshot({ animations: "disabled", path: `screenshots/${locale ? "ja" : "en"}-drawer.png` });
+    await page.keyboard.press("Escape");
+    for (const path of ["/", "/docs/getting-started/", "/docs/guides/modes/", "/docs/reference/editor/", "/docs/changelog/"]) {
       await page.goto(locale + path);
       await page.locator("h1").first().waitFor();
       for (const width of [375, 1280]) {
@@ -39,7 +121,7 @@ try {
           assert(metrics.icon[0] > 0 && metrics.icon[0] === metrics.icon[1]);
           assert.deepEqual(metrics.missing, []);
           const route = (locale + path).split("/").filter(Boolean).join("-") || "home";
-          await page.screenshot({ path: `screenshots/${route}-${width}-${colorScheme}.png` });
+          await page.screenshot({ fullPage: path === "/", path: `screenshots/${route}-${width}-${colorScheme}.png` });
         }
       }
     }
