@@ -1,0 +1,12 @@
+// Compiles the public declarations under strict Node ESM resolution.
+import { createEditor, type Editor, type EditorOptions, type Selection } from "@takazudo/zudo-editor";
+import { computeMinimalContentChange, type MinimalContentChange } from "@takazudo/zudo-editor/document";
+
+export function mount(options: EditorOptions): Editor {
+  const editor = createEditor(options);
+  const selection: Selection = editor.getSelection();
+  const change: MinimalContentChange | null = computeMinimalContentChange(editor.getText(), "next");
+  void selection;
+  void change;
+  return editor;
+}
