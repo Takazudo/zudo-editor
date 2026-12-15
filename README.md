@@ -1,12 +1,12 @@
 # Zudo Editor
 
 A typed DOM editor for Markdown or plain text. The ESM package
-`@takazudo/zudo-editor` is a private 0.0.0 candidate. There is no npm
-release or license grant. MIT is recommended pending an owner decision.
+`@takazudo/zudo-editor` is MIT licensed. This is the 0.1.0 bootstrap
+candidate. Registry installation depends on maintainer approval.
 
 ## Try a local archive
 
-Run `pnpm pack:private` in this project and copy the printed tarball to
+Run `pnpm pack:candidate` in this project and copy the printed tarball to
 your host as `editor.tgz`. In a browser project with a bundler, run
 
 ```sh
@@ -66,5 +66,5 @@ editor.focus();
   identity changes. Use `focus()`, `hasFocus()` and idempotent `destroy()`.
   The host owns persistence, focus policy, styling and removal of its parent.
 
-See [development and compatibility](docs/development.md) and
-[extension decisions](docs/architecture.md) in the repository.
+See [development and compatibility](https://github.com/Takazudo/zudo-editor/blob/main/docs/development.md) and
+[extension decisions](https://github.com/Takazudo/zudo-editor/blob/main/docs/architecture.md) in the repository.

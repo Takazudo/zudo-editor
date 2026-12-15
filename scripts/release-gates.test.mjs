@@ -5,7 +5,7 @@ import { available, hash, name, releasable, repo, target, verifyEvidence } from 
 
 const source = JSON.parse(readFileSync("package.json"));
 const sha = "1".repeat(40);
-const version = "0.0.0";
+const version = source.version;
 const dispatch = { repository: repo, head: sha, sha, version, ref: "refs/heads/main", mode: "dry-run" };
 const archive = Buffer.from("fixture");
 const files = ["package/package.json"];
@@ -17,11 +17,18 @@ const record = {
   name, sha, version, digest: hash(archive), size: archive.length, files,
   run: "123", attempt: "1", ci: "456", consumers: ["composer", "doc-cloud"],
 };
-const release = { ...source, private: false, version: "1.0.0", license: "LicenseRef-Test" };
+const release = { ...source, private: false, version: "1.0.0", license: "MIT" };
 
 it("allows rehearsal but blocks submission even with a digest on protected main", () => {
+  const legacy = { ...source, private: true, version: "0.0.0" };
+  const dry = { ...dispatch, version: legacy.version };
+  target(dry, legacy);
+  expect(() => target({ ...dry, mode: "stage", protectedRef: "true", approved: record.digest }, legacy)).toThrow();
+  expect(() => releasable({ ...legacy, private: false }, legacy.version)).toThrow();
+  expect(() => releasable({ ...source, private: true }, version)).toThrow();
+  expect(() => releasable({ ...source, license: "other" }, version)).toThrow();
   target(dispatch, source);
-  expect(() => target({ ...dispatch, mode: "stage", protectedRef: "true", approved: record.digest }, source)).toThrow();
+  releasable(source, version);
   expect(() => releasable({ ...release, private: true }, release.version)).toThrow();
   expect(() => releasable({ ...release, license: undefined }, release.version)).toThrow();
 });

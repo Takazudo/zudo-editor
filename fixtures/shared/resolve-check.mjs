@@ -40,8 +40,7 @@ for (const [subpath, file] of [["@takazudo/zudo-editor", "dist/index.js"], ["@ta
 
 const require = createRequire(join(root, "package.json"));
 const manifest = require("@takazudo/zudo-editor/package.json");
-report.manifest = { private: manifest.private, version: manifest.version, exports: Object.keys(manifest.exports) };
-if (manifest.private !== true) errors.push("installed manifest is not private");
+report.manifest = { private: manifest.private, license: manifest.license, version: manifest.version, exports: Object.keys(manifest.exports) };
 
 for (const spec of [
   "@takazudo/zudo-editor/codemirror",

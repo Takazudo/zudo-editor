@@ -1,7 +1,7 @@
 # Zudo Editor release rehearsal
 
-Only the dry run is ready. The package is private at 0.0.0. There is no
-license grant, active publishing setup or adoption decision. Do not set up
+The owner selected MIT and public 0.1.0 for the bootstrap candidate.
+Registration and promotion require separate owner action. Do not set up
 trust yet. The public registry returned E404 at preparation time. This
 establishes absence of a public record, not permission to use the scope.
 
@@ -9,11 +9,11 @@ establishes absence of a public record, not permission to use the scope.
 
 Use a clean main checkout after the CI push run succeeds. In GitHub Actions
 select **Editor release rehearsal**, branch main, mode **dry-run**, the
-full 40-character current main commit and exactly 0.0.0. Leave rehearsal ID and digest
+full 40-character current main commit and exactly 0.1.0. Leave rehearsal ID and digest
 empty. The equivalent command from a synchronized checkout is
 
 ```sh
-gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run -f revision="$(git rev-parse HEAD)" -f version=0.0.0
+gh workflow run publish-zudo-editor.yml --ref main -f mode=dry-run -f revision="$(git rev-parse HEAD)" -f version=0.1.0
 ```
 
 The dispatch checks the current main SHA, the latest CI push result for it,
@@ -29,29 +29,28 @@ Download the immutable editor-RUN-ATTEMPT artifact within three days.
 Verify the SHA-256 of editor.tgz against the job log and evidence.json,
 review the package inventory, name, version, revision, CI run ID and both
 passing entries. The GitHub artifact digest covers the transport archive.
-The candidate digest covers editor.tgz. Compare the latter only across
-builds with matching file modes. GitHub uses 0644 for package files.
+The candidate digest covers editor.tgz. The packer normalizes all staged files to 0644.
 
 ## Owner decisions before any real release
 
 1. Verify control of @takazudo, publisher and reviewer roles and account
-   2FA. Decide licensing explicitly (MIT proposed), version, release notes
-   and public access. Protect main and the workflow against unauthorized
+   2FA. Confirm license, version, release notes and public access.
+   Protect main and the workflow against unauthorized
    edits and ref dispatches, including other branches. Require independent
    review and CI. No protected environment or branch policy was configured
    during preparation. Do not rely solely on a workflow filename to restrict
    the ref.
-2. In a separate reviewed change supply the approved license and version,
-   explicit private false, and matching source and packed release metadata.
-   Review scripts/pack-lib.mjs, its inventory and private-only assertions,
-   consumer expectations and tests together. The current packer intentionally
-   emits private candidates only. Preserve the API and five peer ranges.
+2. Review and integrate the exact source change on canonical main before
+   registration. Compare the approved archive with the main rehearsal and
+   record its revision, SHA-256 and SHA-512 integrity. Use the verified
+   tarball directly. Never publish the checkout or a private 0.0.0 build.
+   Preserve the API and five peer ranges.
    Use repository.url `git+https://github.com/Takazudo/zudo-editor.git`,
    registry `https://registry.npmjs.org` and access public. Rehearse again.
 3. If there is still no public package, confirm the name is available to the
    owner. OIDC alone cannot create the trust binding for a nonexistent name.
    After authorization a maintainer using a local npm session can run
-   `npm stage publish ./editor.tgz --access=public --registry=https://registry.npmjs.org --ignore-scripts`
+   `npm stage publish ./takazudo-zudo-editor-0.1.0.tgz --access=public --registry=https://registry.npmjs.org --ignore-scripts`
    on the reviewed release bytes. This creates the package record and queues
    a version. Installation waits for approval. Never store a CI token.
    Local bootstrap does not establish Actions provenance.

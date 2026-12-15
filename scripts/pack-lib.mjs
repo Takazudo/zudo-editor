@@ -1,11 +1,12 @@
-// Build, stage, pack and inspect the private @takazudo/zudo-editor candidate.
+// Build, stage, pack and inspect the @takazudo/zudo-editor candidate.
 // Nothing here writes inside the package directory: every artifact goes to a
 // caller-supplied directory (a fresh temporary directory by default).
+import { releasable } from "./release-gates.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +28,7 @@ export const CODEMIRROR_PEERS = [
 ];
 const PEER_RANGE = /^\^6\.\d+\.\d+$/;
 const STAGED_FILES = new Set([
-  "package.json", "README.md", "dist/index.js", "dist/index.d.ts",
+  "package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts",
   "dist/document.js", "dist/document.d.ts", "dist/internal/document.js",
   "dist/internal/document.d.ts", "dist/internal/index.js",
   "dist/internal/list-hanging-indent.js", "dist/internal/markdown-list-indent.js",
@@ -70,6 +71,11 @@ export function stagedManifest(source) {
     }
     peerDependencies[name] = range;
   }
+  if (source.private === true && source.version === "0.0.0") {
+    if (source.name !== "@takazudo/zudo-editor") throw new Error("unexpected package");
+  } else {
+    releasable(source, source.version);
+  }
   const exports = {};
   for (const [subpath, file] of Object.entries(PUBLIC_ENTRIES)) {
     exports[subpath] = { types: `./dist/${file}.d.ts`, default: `./dist/${file}.js` };
@@ -78,14 +84,18 @@ export function stagedManifest(source) {
   return {
     name: source.name,
     version: source.version,
-    private: true,
-    description: "Private candidate build of the Zudo Editor DOM API. Not published.",
+    private: source.private,
+    description: source.description,
+    author: source.author,
+    license: source.license,
+    repository: source.repository,
+    publishConfig: source.publishConfig,
     type: "module",
     sideEffects: false,
     main: "./dist/index.js",
     types: "./dist/index.d.ts",
     exports,
-    files: ["dist", "README.md"],
+    files: ["dist", "README.md", "LICENSE"],
     peerDependencies,
   };
 }
@@ -100,14 +110,18 @@ async function listFiles(root, base = root) {
   return out.sort();
 }
 
-export async function buildStaging(workDirectory) {
+async function expectedManifest(privateBuild) {
+  const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
+  return stagedManifest(privateBuild ? { ...source, private: true, version: "0.0.0" } : source);
+}
+
+export async function buildStaging(workDirectory, privateBuild = false) {
   const compiled = join(workDirectory, "compiled");
   const staging = join(workDirectory, "package");
   run(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json", "--outDir", compiled], {
     cwd: packageDirectory, capture: false,
   });
-  const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
-  const manifest = stagedManifest(source);
+  const manifest = await expectedManifest(privateBuild);
   const graph = await reachableFiles(compiled, manifest);
   if (graph.errors.length) throw new Error(`compiled output is not packable:\n- ${graph.errors.join("\n- ")}`);
   for (const file of graph.files) {
@@ -115,7 +129,9 @@ export async function buildStaging(workDirectory) {
     await cp(join(compiled, file), join(staging, "dist", file));
   }
   await writeFile(join(staging, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  await cp(join(packageDirectory, "README.md"), join(staging, "README.md"));
+  for (const file of ["README.md", "LICENSE"]) await cp(join(packageDirectory, file), join(staging, file));
+  // Archive modes must be independent of the builder's umask.
+  for (const file of await listFiles(staging)) await chmod(join(staging, file), 0o644);
   return { staging, compiledFiles: await listFiles(compiled), manifest };
 }
 
@@ -194,7 +210,7 @@ async function entryGraph(root, entryFile) {
  * Inspect an extracted package directory (the `package/` folder of a tarball).
  * Returns every problem found rather than stopping at the first.
  */
-export async function inspectPackageDirectory(root) {
+export async function inspectPackageDirectory(root, privateBuild = false) {
   const errors = [];
   const manifestPath = join(root, "package.json");
   if (!existsSync(manifestPath)) return { errors: ["package.json is missing"], report: null };
@@ -206,12 +222,16 @@ export async function inspectPackageDirectory(root) {
   }
 
   if (manifest.name !== "@takazudo/zudo-editor") errors.push(`manifest name is ${manifest.name}`);
-  if (manifest.version !== "0.0.0") errors.push("unexpected version");
-  const expected = stagedManifest(JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8")));
+  const expected = await expectedManifest(privateBuild);
+  if (!isDeepStrictEqual(manifest, expected)) errors.push("manifest differs from the expected candidate");
+  const license = join(root, "LICENSE");
+  if (!existsSync(license) || !(await readFile(license)).equals(await readFile(join(packageDirectory, "LICENSE")))) {
+    errors.push("missing or incorrect LICENSE");
+  }
   for (const key of ["main", "types", "exports", "peerDependencies"]) {
     if (!isDeepStrictEqual(manifest[key], expected[key])) errors.push("unexpected " + key);
   }
-  if (manifest.private !== true) errors.push("manifest must stay private: true until a publication decision");
+  if (manifest.private !== expected.private) errors.push("unexpected privacy flag");
   if (manifest.type !== "module") errors.push('manifest type must be "module"');
   for (const field of ["dependencies", "devDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies", "scripts"]) {
     if (manifest[field] && Object.keys(manifest[field]).length) errors.push(`manifest must not declare ${field}`);
@@ -319,12 +339,13 @@ export async function makeWorkDirectory(prefix, parent) {
 }
 
 /** Full pack pipeline: clean build, staging, npm tarball, extraction and inspection. */
-export async function createCandidate(outDirectory) {
+export async function createCandidate(outDirectory, privateBuild = false) {
   const work = await makeWorkDirectory("zudo-editor-pack", outDirectory);
-  const { staging, compiledFiles, manifest } = await buildStaging(work);
+  const { staging, compiledFiles, manifest } = await buildStaging(work, privateBuild);
   const tarball = await packDirectory(staging, join(work, "tarball"));
   const extracted = await extractTarball(tarball, join(work, "extracted"));
-  const { errors, report } = await inspectPackageDirectory(extracted);
+  const { errors, report } = await inspectPackageDirectory(extracted, privateBuild);
+  if (!isDeepStrictEqual(report?.files, [...STAGED_FILES].sort())) errors.push("incomplete archive inventory");
   const metadata = packMetadata(staging);
   const entries = metadata.files.map((file) => ({ size: file.size, path: `package/${file.path}` }));
   const summary = {

@@ -7,14 +7,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import { inspectPackageDirectory, packageDirectory, stagedManifest } from "./pack-lib.mjs";
 
 const ENGINE_PACKAGE = "@takazudo/zudo-editor-engine";
-const peers = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8")).peerDependencies;
+const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
+const peers = source.peerDependencies;
 const roots = [];
 
 async function fixture(mutate = () => {}) {
   const root = await mkdtemp(join(tmpdir(), "zudo-editor-inspect-"));
   roots.push(root);
   const files = {
-    "package.json": stagedManifest({ name: "@takazudo/zudo-editor", version: "0.0.0", peerDependencies: peers }),
+    "package.json": stagedManifest(source),
+    "LICENSE": await readFile(join(packageDirectory, "LICENSE"), "utf8"),
     "README.md": "# readme\n",
     "dist/index.js": 'import { EditorView } from "@codemirror/view";\nimport { mountView } from "./internal/index.js";\nexport const createEditor = () => [EditorView, mountView];\n',
     "dist/index.d.ts": "export declare function createEditor(): unknown;\n",
@@ -62,12 +64,12 @@ describe("archive inspector", () => {
     const errors = await errorsFor((files) => {
       files["package.json"].dependencies = { "@takazudo/app-defaults": "workspace:*" };
       files["package.json"].peerDependencies["@codemirror/view"] = ">=6";
-      files["package.json"].private = false;
+      files["package.json"].private = true;
     });
     expect(errors).toEqual(
       expect.arrayContaining([
         "manifest must not declare dependencies",
-        "manifest must stay private: true until a publication decision",
+        "unexpected privacy flag",
         "peer @codemirror/view@>=6 is not bounded to CodeMirror 6",
         "manifest contains a workspace/link/catalog protocol reference",
       ]),
@@ -182,13 +184,13 @@ describe("archive inspector", () => {
 });
 
 describe("staged manifest", () => {
-  it("derives a private two-entry export map from the source manifest", async () => {
+  it("derives a public two-entry export map from the source manifest", async () => {
     const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
     const staged = stagedManifest(source);
     expect(source.exports["./codemirror"]).toBeUndefined();
     expect(Object.keys(source.exports)).toEqual([".", "./document", "./package.json"]);
     expect(Object.keys(staged.exports)).toEqual([".", "./document", "./package.json"]);
-    expect(staged).toMatchObject({ private: true, version: source.version, type: "module" });
+    expect(staged).toMatchObject({ private: false, license: "MIT", version: source.version, type: "module" });
     expect(staged.peerDependencies).toEqual(source.peerDependencies);
     expect(staged).not.toHaveProperty("devDependencies");
     expect(staged).not.toHaveProperty("scripts");
@@ -207,4 +209,19 @@ it("rejects substituted types and application imports", async () => {
   });
   expect(errors).toContain("unexpected exports");
   expect(errors).toContainEqual(expect.stringContaining("unpublished workspace package"));
+});
+
+it("preserves an explicit private rehearsal profile", () => {
+  expect(stagedManifest({ ...source, version: "0.0.0", private: true })).toMatchObject({ private: true, version: "0.0.0" });
+  expect(() => stagedManifest({ ...source, version: "0.0.0" })).toThrow();
+  expect(() => stagedManifest({ ...source, private: true })).toThrow();
+});
+
+it.each([undefined, "other terms"])("rejects missing or substituted license text %s", async license => {
+  expect(await errorsFor(files => { files.LICENSE = license; })).toContain("missing or incorrect LICENSE");
+});
+
+it("rejects metadata inconsistent with the approved public candidate", async () => {
+  const errors = await errorsFor(files => { files["package.json"].license = "UNLICENSED"; });
+  expect(errors).toContain("manifest differs from the expected candidate");
 });
