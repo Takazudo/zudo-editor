@@ -1,0 +1,23 @@
+---
+title: "createEditor と Editor"
+description: "パッケージのルートから createEditor を読み込み、ブラウザにエディターを配置します。"
+sidebar_position: 1
+---
+
+## EditorOptions
+
+`createEditor(options: EditorOptions): Editor` には `parent: HTMLElement` が必要です。初期値 `text` は既定で空文字列です。親要素、初期値、`onChange(text: string)`、`markdown`（既定は true）、`tokenClasses`（false）、`markdownKeys`（型は `MarkdownKeys`、既定は `list-indent`、もう一方は `continue-markup`）は作成時に指定します。[キー操作](../guides/modes.mdx)も参照してください。
+
+## EditorConfig
+
+作成時または `configure(patch)` で真偽値を指定します。既定で true なのは `wrap` だけです。`dark`、`lineNumbers`、`readOnly` は false です。省略した設定は変わりません。読み取り専用でも選択と通知なしの `applyExternal(text)` は可能ですが、手元での編集、取り消し、やり直しはできません。
+
+## ContentAttributes
+
+`contentAttributes` は次のキーに文字列を指定します。省略すると維持され、新しいマップを渡すと全体が置き換わります。`{}` で独自の指定を解除できます。[設定例](../guides/state.mdx)も参照してください。
+
+`aria-label`, `aria-labelledby`, `aria-multiline`, `aria-required`, `aria-invalid`, `aria-describedby`, `autocorrect`, `autocomplete`, `autocapitalize`, `spellcheck`, `writingsuggestions`
+
+## Editor
+
+`getText()` は LF の文字列を返し、ローカルで変更するとその値が `onChange` に渡ります。`focus()` でフォーカスを移し、`hasFocus()` で有無を確認します。フォーカスや保存のタイミングはアプリが決めます。`destroy()` はビューを解放し、繰り返し呼べます。[編集メソッド](./selection.mdx)も参照してください。

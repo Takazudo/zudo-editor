@@ -1,0 +1,18 @@
+---
+title: "Independent editors"
+description: "Mount separate views to keep histories independent."
+sidebar_position: 3
+---
+
+```js
+import { createEditor } from "@takazudo/zudo-editor";
+const panes = ["Notes", "Draft"].map(label => createEditor({
+  parent: document.body.appendChild(document.createElement("div")),
+  contentAttributes: { "aria-label": label }
+}));
+panes[0].insert("Only in Notes");
+```
+
+## Preact
+
+In the [packed consumer fixture](https://github.com/Takazudo/zudo-editor/blob/main/fixtures/doc-cloud/src/editor-pane-slot.tsx), a ref holds the parent. An effect keyed by page ID mounts the editor and destroys it in cleanup. Separate effects call `applyExternal` for the body and `configure` for permissions. Keep the save callback current in a ref. This is a host pattern, with no framework dependency in the editor.

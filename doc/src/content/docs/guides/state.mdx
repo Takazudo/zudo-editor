@@ -1,0 +1,32 @@
+---
+title: "Configuration and synchronization"
+description: "Keep one editor per document identity."
+sidebar_position: 2
+---
+
+## Accessible updates
+
+Use the editor from [First editor](../getting-started/first-editor.mdx). Set the label on the editable element. Keep the label when adding errors because each map replaces the previous one.
+
+```js
+editor.configure({
+  lineNumbers: true,
+  contentAttributes: { "aria-label": "Draft", "aria-invalid": "true" }
+});
+editor.configure({ wrap: false });
+```
+
+## Controlled value
+
+Store the latest local value in `onChange`. For an accepted server revision call `applyExternal`. It maps the selection and keeps undo history without triggering another save. Reject stale responses in your app before applying them.
+
+```js
+let value = "Draft";
+const field = createEditor({ parent, text: value, onChange: next => { value = next; } });
+function receive(next) {
+  field.applyExternal(next);
+  value = field.getText();
+}
+```
+
+Use a fresh parent for this snippet. When switching records, destroy the old instance so undo and callbacks cannot cross records.

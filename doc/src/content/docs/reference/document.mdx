@@ -1,0 +1,13 @@
+---
+title: "Document helper"
+description: "Compute a single replacement without the DOM or CodeMirror peers."
+sidebar_position: 3
+---
+
+```js
+import { computeMinimalContentChange } from "@takazudo/zudo-editor/document";
+const change = computeMinimalContentChange("A😀B", "A😁B");
+// { from: 1, to: 3, insert: "😁" }
+```
+
+`computeMinimalContentChange(oldText, newText)` returns null for equal strings. Otherwise the exported `MinimalContentChange` describes a surrogate-safe span in the old text and its replacement. Normalize both inputs to LF first.

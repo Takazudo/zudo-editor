@@ -1,0 +1,32 @@
+---
+title: "設定変更と同期"
+description: "文書 ID ごとにエディターを作成します。"
+sidebar_position: 2
+---
+
+## アクセシビリティの設定
+
+[最初のエディター](../getting-started/first-editor.mdx)のインスタンスを使います。編集要素にラベルを設定します。属性一式が置き換わるので、エラーを追加するときもラベルを含めます。
+
+```js
+editor.configure({
+  lineNumbers: true,
+  contentAttributes: { "aria-label": "Draft", "aria-invalid": "true" }
+});
+editor.configure({ wrap: false });
+```
+
+## 値の同期
+
+ローカルの最新値は `onChange` で保存します。サーバーの更新を採用するときは `applyExternal` を使います。選択範囲を追従させ、履歴を保ち、再保存は発生しません。古い応答はアプリ側で除外してください。
+
+```js
+let value = "Draft";
+const field = createEditor({ parent, text: value, onChange: next => { value = next; } });
+function receive(next) {
+  field.applyExternal(next);
+  value = field.getText();
+}
+```
+
+この例では新しい親要素を使います。別の文書に切り替えるときは古いインスタンスを破棄し、履歴やコールバックが混ざらないようにします。

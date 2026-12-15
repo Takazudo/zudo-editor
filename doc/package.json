@@ -1,0 +1,38 @@
+{
+  "name": "zudo-editor-docs",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "dev": "zfb dev",
+    "check": "zfb check",
+    "build": "zfb build --strict-broken --strict-content-bridge",
+    "preview": "zfb-adapter-cloudflare package --mode preview && zfb preview",
+    "check:html": "html-validate \"dist/**/*.html\"",
+    "check:site": "node scripts/check-site.mjs",
+    "package:production": "zfb-adapter-cloudflare package --mode production && node scripts/check-worker.mjs && cf deploy --prebuilt --mode production --dry-run"
+  },
+  "dependencies": {
+    "@takazudo/zfb": "9.0.3",
+    "@takazudo/zfb-adapter-cloudflare": "9.0.3",
+    "@takazudo/zfb-md-wasm": "9.0.3",
+    "@takazudo/zfb-runtime": "9.0.3",
+    "@takazudo/zudo-doc": "17.0.1",
+    "diff": "^8.0.4 || ^9.0.0",
+    "minisearch": "^7.2.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "cf": "1.1.0",
+    "html-validate": "^10.0.0",
+    "pagefind": "^1.4.0",
+    "parse5": "^8.0.0",
+    "playwright": "1.60.0",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

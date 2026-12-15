@@ -1,0 +1,13 @@
+---
+title: "選択範囲と FormatOptions"
+description: "改行を LF に統一してから UTF-16 コード単位で位置を数えます。"
+sidebar_position: 2
+---
+
+## Selection
+
+`getSelection()` は主選択範囲を返します。`setSelection` に固定端と移動端の順で `{ anchor, head }` を渡します。`A😀B` の絵文字は 1 と 3 で選択し、逆方向なら順序を入れ替えます。2 ではサロゲートペアが分断されます。
+
+## FormatOptions
+
+`insert(text)` は選択範囲を置換し、`replace(from, to, text)` は from 以上 to 未満を置換します。第 4 引数に置換後の `selection`（必須）と `scrollIntoView`（任意）を渡すと、操作を独立して取り消せて、やり直し時には選択範囲も戻ります。書式変更の境界が不正なら `RangeError` が発生します。`undo()` と `redo()` は成功したかを真偽値で返します。[ツールバーの例](../recipes/toolbar.mdx)を試してください。
