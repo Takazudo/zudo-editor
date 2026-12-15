@@ -18,6 +18,8 @@ pnpm check:html
 pnpm check:site
 pnpm package:production
 pnpm preview
+# In a second terminal in doc/, with Chromium installed via pnpm exec playwright install --only-shell chromium
+node scripts/browser.mjs
 ```
 
 The production command packages and dry-runs without credentials. Preview

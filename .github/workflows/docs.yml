@@ -33,6 +33,23 @@ jobs:
       - run: pnpm build
       - run: pnpm check:html
       - run: pnpm check:site
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Exercise packaged Workerd preview
+        run: |
+          pnpm preview > "$RUNNER_TEMP/preview.log" 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 1 http://127.0.0.1:4321/ -o /dev/null || {
+            cat "$RUNNER_TEMP/preview.log"
+            exit 1
+          }
+          node scripts/browser.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: documentation-screenshots
+          path: doc/screenshots/
+          retention-days: 14
       - run: pnpm package:production
       - name: Deploy validated output
         if: >-
