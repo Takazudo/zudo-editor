@@ -13,7 +13,7 @@
     "preview": "zfb-adapter-cloudflare package --mode preview && zfb preview",
     "check:html": "html-validate \"dist/**/*.html\"",
     "check:site": "node scripts/check-site.mjs",
-    "package:production": "zfb-adapter-cloudflare package --mode production && cf deploy --prebuilt --mode production --dry-run"
+    "package:production": "zfb-adapter-cloudflare package --mode production && node scripts/check-worker.mjs && cf deploy --prebuilt --mode production --dry-run"
   },
   "dependencies": {
     "@takazudo/zfb": "9.0.3",

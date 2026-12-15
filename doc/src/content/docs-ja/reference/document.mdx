@@ -4,12 +4,10 @@ description: "DOM や CodeMirror のピア依存なしで、差分を 1 回の�
 sidebar_position: 3
 ---
 
-DOM や CodeMirror のピア依存なしで、差分を 1 回の置換として求めます。
-
 ```js
 import { computeMinimalContentChange } from "@takazudo/zudo-editor/document";
 const change = computeMinimalContentChange("A😀B", "A😁B");
 // { from: 1, to: 3, insert: "😁" }
 ```
 
- `computeMinimalContentChange(oldText, newText)` は同じ文字列なら null を返します。異なる場合は公開型 `MinimalContentChange` で元の文字列の範囲と置換する文字列を返します。サロゲートペアは分割されません。先に両方の改行を LF に揃えてください。
+`computeMinimalContentChange(oldText, newText)` は同じ文字列なら null を返します。異なる場合は公開型 `MinimalContentChange` で元の文字列の範囲と置換する文字列を返します。サロゲートペアは分割されません。先に両方の改行を LF に揃えてください。

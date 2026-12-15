@@ -4,8 +4,6 @@ description: "Measure positions in UTF-16 code units after normalizing line endi
 sidebar_position: 2
 ---
 
-Measure positions in UTF-16 code units after normalizing line endings to LF.
-
 ## Selection
 
 `getSelection()` returns the main range. Pass `{ anchor, head }` to `setSelection` with the fixed end first and the active end second. For `A😀B`, select the emoji with offsets 1 and 3. Reverse them to select backwards. Never split the surrogate pair at 2.
