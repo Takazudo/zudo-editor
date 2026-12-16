@@ -53,6 +53,13 @@ export interface TextRange {
   from: number;
   to: number;
 }
+export interface ExternalBatch {
+  /** Capture editor.signal and getText() together before computing changes. */
+  signal: AbortSignal;
+  base: string;
+  changes: readonly (TextRange & { insert: string })[];
+}
+export type ExternalResult = "applied" | "unchanged" | "stale" | "composing";
 export interface LinkContext extends TextRange {
   kind: "link" | "image" | "reference" | "code";
   destination?: string;
@@ -368,14 +375,36 @@ export function createEditor({
       },
     };
   }
-  function applyExternal(value: string) {
-    if (destroyed) return;
+  function silentUpdate(update: () => void) {
     syncing = true;
     try {
-      applySameDocument(view, value, [Transaction.addToHistory.of(false)]);
+      update();
     } finally {
       syncing = false;
     }
+  }
+  function applyExternal(value: string) {
+    if (!destroyed) silentUpdate(() => applySameDocument(view, value, [Transaction.addToHistory.of(false)]));
+  }
+  function applyExternalChanges({ signal, base, changes }: ExternalBatch): ExternalResult {
+    if (destroyed || signal !== generation.signal || base !== view.state.doc.toString()) return "stale";
+    if (view.compositionStarted) return "composing";
+
+    const { doc } = view.state;
+    let end = 0;
+    const edits: Array<TextRange & { insert: string }> = [];
+    for (const { from, to, insert } of changes) {
+      checkBoundary(doc, from);
+      checkBoundary(doc, to);
+      if (from < end || from > to) throw new RangeError("Expected ordered, non-overlapping changes");
+      if (typeof insert !== "string" || insert.includes("\r") || !insert.isWellFormed())
+        throw new RangeError("Expected well-formed LF text");
+      end = to;
+      if (from !== to || insert.length) edits.push({ from, to, insert });
+    }
+    if (!edits.length) return "unchanged";
+    silentUpdate(() => view.dispatch({ changes: edits, annotations: Transaction.addToHistory.of(false) }));
+    return "applied";
   }
   const editable = () => !destroyed && !view.state.readOnly;
   return {
@@ -481,6 +510,7 @@ export function createEditor({
       view.update([transaction, checkpoint]);
     },
     applyExternal,
+    applyExternalChanges,
     configure(patch: EditorConfig) {
       if (destroyed) return;
       const next = { ...config, ...patch };

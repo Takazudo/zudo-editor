@@ -85,6 +85,26 @@ editor.focus();
 See [development and compatibility](https://github.com/Takazudo/zudo-editor/blob/main/docs/development.md) and
 [extension decisions](https://github.com/Takazudo/zudo-editor/blob/main/docs/architecture.md) in the repository.
 
+## Atomic external edits
+
+Use `applyExternal(text)` for snapshots. It infers one splice, so two distant edits can invalidate a pending upload between them. When the host knows the individual edits, capture the session and LF text together before computing an `ExternalBatch`.
+
+```ts
+const batch = {
+  signal: editor.signal,
+  base: editor.getText(), // "A\nbo!dy\nZ"
+  changes: [
+    { from: 0, to: 0, insert: "X\n" },
+    { from: 9, to: 9, insert: "\nY" },
+  ],
+};
+const result = editor.applyExternalChanges(batch);
+```
+
+Use half-open UTF-16 ranges in the same base. Supply sorted, non-overlapping ranges. At a shared start, insertions run in array order before a replacement. Invalid boundaries, split surrogate pairs, malformed insert text and carriage returns throw `RangeError` before any edit.
+
+`applied` means one silent transaction, even in read-only mode. It maps selection and untouched handles and stays out of local undo. Touching a handle boundary invalidates it. An empty list or only empty insertions returns `unchanged`. On `stale` discard the batch and reconcile the session and text. On `composing` retry the original batch after composition settles or discard it. The editor queues nothing.
+
 ## Document sessions
 
 Pass an opaque `documentId` at creation. Call `switchDocument(id, text)`
