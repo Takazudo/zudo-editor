@@ -53,6 +53,8 @@ editor.focus();
   Editor, EditorOptions, EditorConfig, Selection, FormatOptions, MarkdownKeys
   and ContentAttributes. The separate `@takazudo/zudo-editor/document` entry
   exports `computeMinimalContentChange(oldText, newText)` and MinimalContentChange.
+  `@takazudo/zudo-editor/code` exports `createCodeEditor` for TSX and CSS.
+  It re-exports the `Extension` type and does not return `EditorView`.
   Pass LF-normalized strings to obtain a surrogate-safe { from, to, insert }
   or null. This entry works without a DOM or peers. Package metadata is
   available through `@takazudo/zudo-editor/package.json`.
@@ -221,6 +223,43 @@ roles depend on the language. Selection foreground takes precedence.
 Entering read-only mode cancels pending fallback clipboard and file reads,
 even if editing resumes immediately. Host-handled transfers remain the
 host's responsibility.
+
+### TSX and CSS
+
+Import `createCodeEditor` from `@takazudo/zudo-editor/code`. This entry does
+not parse Markdown and does not change `createEditor`. `language` is `tsx`
+or `css`. `editable` defaults to false. `lineNumbers` and `wrap` default to
+true. Pass `label` to set `aria-label` on `.cm-content`; omit it, and the
+attribute is absent. An empty string still sets the attribute. Read-only
+content does not receive an extra tabindex. `replace(from, to, insert)`
+edits an editable document and calls `onChange` with the full text. It does
+nothing when the view is read-only or after `destroy()`. `destroy()` is safe
+to repeat.
+
+The default `sgCodeTheme` uses `var(--sg-code-*)`. Pass `theme` to replace
+that map. `extensions` are appended after the low-precedence theme, so a
+host rule of equal specificity wins. Active line and gutter highlighting
+run only while `editable` is true. The entry does not add folding, search
+or autocomplete.
+
+`@codemirror/lang-javascript@^6.2.5`, `@codemirror/lang-css@^6.3.1` and
+`@lezer/highlight@^1.2.5` are dependencies of this package. Keep the five
+required peers, including `@codemirror/view@^6.43.8`. Do not add a second
+view range. Load the module from the browser. Evaluating it does not read
+the DOM.
+
+```js
+import { createCodeEditor } from "@takazudo/zudo-editor/code";
+
+const parent = document.body.appendChild(document.createElement("div"));
+const source = createCodeEditor({
+  parent,
+  text: 'const title: string = "Hello";',
+  language: "tsx",
+  label: "Source",
+});
+source.destroy();
+```
 
 Editing tools close autocomplete synchronously when switching documents,
 entering read-only mode or destroying the editor. Pending suggestions are

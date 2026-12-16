@@ -1,0 +1,24 @@
+---
+title: "TSX と CSS"
+description: "createCodeEditor で読み取り専用または編集可能なコードビューを配置します。"
+sidebar_position: 4
+---
+
+```js
+import { createCodeEditor } from "@takazudo/zudo-editor/code";
+
+const parent = document.body.appendChild(document.createElement("div"));
+const source = createCodeEditor({
+  parent,
+  text: "const title: string = \"Hello\";",
+  language: "tsx",
+  label: "Source",
+});
+source.destroy();
+```
+
+`createCodeEditor` は `createEditor` とは別の入口で、Markdown は解析しません。`language` は `tsx` または `css` です。`editable` の既定は false、`lineNumbers` と `wrap` の既定は true です。`label` を省くと `aria-label` は付きません。空文字は属性として残ります。読み取り専用の本文に余分な tabindex は付きません。`replace(from, to, insert)` は編集可能な文書を書き換え、`onChange` に全文を渡します。読み取り専用のときと `destroy()` のあとでは何もしません。`destroy()` は繰り返しても安全です。
+
+既定の `sgCodeTheme` は `var(--sg-code-*)` を使います。`theme` でその色マップを置き換えられます。`extensions` は低優先度のテーマの後ろに足す CodeMirror の `Extension` で、同じ詳細度の指定はホスト側が勝ちます。この入口はその型だけを再公開し、`EditorView` は返しません。アクティブ行とガターの強調は `editable` が true のときだけ付きます。折り畳み、検索、補完は含みません。
+
+`@codemirror/lang-javascript`、`@codemirror/lang-css`、`@lezer/highlight` はこのパッケージの依存です。view、language、state、Lezer を一つに保つため、`@codemirror/view@^6.43.8` を含む五つのピアはそのままにしてください。このモジュールはブラウザで読み込みます。評価中に DOM は読みません。

@@ -55,6 +55,12 @@ lang-markdown 6.5.2 and 6.5.3. Unit tests use 6.5.0. Require one installation
 per peer in graph, resolver and bundle, runtime state/view identity, public
 NodeNext and bundler types and rejection of deep imports.
 
+The `./code` entry depends on `@codemirror/lang-javascript@^6.2.5`,
+`@codemirror/lang-css@^6.3.1` and `@lezer/highlight@^1.2.5`. Do not raise
+the view floor to pull those in. They must resolve to the same view,
+language, state and `@lezer/common` as the required peers. Packed fixture
+locks record that graph; regenerate both locks when those ranges change.
+
 Linux Chromium exercises real key events and synthetic input at desktop,
 with populated and empty rendering at 1280 and 375 CSS pixels in both
 themes. Compare matching PNG and JSON files across trusted builds. Narrow

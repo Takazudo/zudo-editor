@@ -34,4 +34,8 @@ Share one instance of each package across the app, even in plain text mode. Dupl
 - `@codemirror/state@^6.7.1`
 - `@codemirror/view@^6.43.8`
 
+## TSX and CSS
+
+`@takazudo/zudo-editor/code` exports `createCodeEditor`. The package depends on `@codemirror/lang-javascript@^6.2.5`, `@codemirror/lang-css@^6.3.1` and `@lezer/highlight@^1.2.5`. Do not add those packages yourself, and do not add a second `@codemirror/view` range. The view peer stays `^6.43.8`. See [TSX and CSS](../reference/code.mdx).
+
 [Mount your first editor](./first-editor.mdx)

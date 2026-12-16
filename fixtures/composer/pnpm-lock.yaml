@@ -25,7 +25,7 @@ importers:
         version: 6.44.2
       '@takazudo/zudo-editor':
         specifier: file:editor.tgz
-        version: file:editor.tgz(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)
+        version: file:editor.tgz(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)
     devDependencies:
       typescript:
         specifier: 6.0.3
@@ -201,14 +201,27 @@ packages:
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
   '@takazudo/zudo-editor@file:editor.tgz':
-    resolution: {integrity: sha512-fMS3mHQU31z9yQNgANborNY/+8DyWjca7mPDtyXlNjs54ySySEKJ9pP4Yuj8T3ZE2W1lT7l5Z2n9NxvoSBQtng==, tarball: file:editor.tgz}
+    resolution: {integrity: sha512-tNZgfd1y9MhV++fd5sEQWT5ksCPIJT9uL6cgTeRNc3WxqxKk85w2Y9jxpxB9RlwP44sNLHvtRd+5wORgjTc/Iw==, tarball: file:editor.tgz}
     version: 0.1.4
     peerDependencies:
+      '@codemirror/autocomplete': ^6.20.4
       '@codemirror/commands': ^6.10.4
       '@codemirror/lang-markdown': ^6.5.0
       '@codemirror/language': ^6.12.4
+      '@codemirror/language-data': ^6.5.2
+      '@codemirror/search': ^6.7.3
       '@codemirror/state': ^6.7.1
       '@codemirror/view': ^6.43.8
+      '@replit/codemirror-vim': ^6.4.0
+    peerDependenciesMeta:
+      '@codemirror/autocomplete':
+        optional: true
+      '@codemirror/language-data':
+        optional: true
+      '@codemirror/search':
+        optional: true
+      '@replit/codemirror-vim':
+        optional: true
 
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
@@ -568,13 +581,18 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.2': {}
 
-  '@takazudo/zudo-editor@file:editor.tgz(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)':
+  '@takazudo/zudo-editor@file:editor.tgz(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)':
     dependencies:
       '@codemirror/commands': 6.11.2
+      '@codemirror/lang-css': 6.3.1
+      '@codemirror/lang-javascript': 6.2.5
       '@codemirror/lang-markdown': 6.5.3
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.2
+      '@lezer/highlight': 1.2.5
+    optionalDependencies:
+      '@codemirror/autocomplete': 6.20.4
 
   crelt@1.0.7: {}
 

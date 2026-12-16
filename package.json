@@ -4,7 +4,7 @@
   "private": false,
   "license": "MIT",
   "author": "Takeshi Takatsudo",
-  "description": "Typed DOM editor for Markdown and plain text with a standalone document helper.",
+  "description": "Typed DOM editor for Markdown, plain text, TSX and CSS with a standalone document helper.",
   "files": [
     "dist",
     "README.md",
@@ -29,6 +29,10 @@
       "types": "./dist/vim.d.ts",
       "default": "./dist/vim.js"
     },
+    "./code": {
+      "types": "./dist/code.d.ts",
+      "default": "./dist/code.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -43,6 +47,11 @@
     "fixture:doc-cloud": "node scripts/verify-pack.mjs --only doc-cloud",
     "check": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:pack",
     "release:dry": "node scripts/rehearse.mjs"
+  },
+  "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-css": "^6.3.1",
+    "@lezer/highlight": "^1.2.5"
   },
   "peerDependencies": {
     "@codemirror/commands": "^6.10.4",

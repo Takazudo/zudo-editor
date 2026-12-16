@@ -184,6 +184,16 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@codemirror/lang-css':
+        specifier: ^6.3.1
+        version: 6.3.1
+      '@codemirror/lang-javascript':
+        specifier: ^6.2.5
+        version: 6.2.5
+      '@lezer/highlight':
+        specifier: ^1.2.5
+        version: 1.2.5
     devDependencies:
       '@codemirror/autocomplete':
         specifier: 6.20.4

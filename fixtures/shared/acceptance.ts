@@ -1,5 +1,6 @@
 // Shared acceptance checks. They use only the supported public API.
 import { createEditor, type Editor } from "@takazudo/zudo-editor";
+import { createCodeEditor } from "@takazudo/zudo-editor/code";
 import { computeMinimalContentChange } from "@takazudo/zudo-editor/document";
 import { type Checks, editorCount, equal, host } from "./harness";
 
@@ -217,6 +218,48 @@ export async function sharedAcceptance(checks: Checks): Promise<void> {
     equal(first.calls, ["first!"], "old callback silent");
     equal(second.calls, ["second?"], "new callback");
     second.editor.destroy();
+  });
+
+  await checks.run("code entry highlights TSX and edits CSS", () => {
+    const sourceParent = host("code-source");
+    const source = createCodeEditor({
+      parent: sourceParent,
+      text: 'const title: string = "Hello";',
+      language: "tsx",
+      label: "Source",
+    });
+    const sourceContent = sourceParent.querySelector(".cm-content");
+    equal(sourceContent?.getAttribute("contenteditable"), "false", "read-only content");
+    equal(sourceContent?.getAttribute("aria-label"), "Source", "source label");
+    equal(sourceContent?.hasAttribute("tabindex"), false, "no extra tabindex");
+    equal(sourceParent.querySelector(".cm-activeLine"), null, "read-only active line");
+    const tsxTokens = [...sourceParent.querySelectorAll(".cm-line span[class]")].map((span) => span.textContent).join(" ");
+    equal(tsxTokens.includes("const"), true, "tsx token");
+    source.replace(0, 1, "X");
+    equal(source.getText(), 'const title: string = "Hello";', "read-only replace");
+    source.destroy();
+    source.destroy();
+    equal(editorCount(sourceParent), 0, "source destroyed");
+
+    const calls: string[] = [];
+    const liveParent = host("code-live");
+    const live = createCodeEditor({
+      parent: liveParent,
+      text: ".example { color: red; }",
+      language: "css",
+      editable: true,
+      onChange: (text) => calls.push(text),
+    });
+    equal(liveParent.querySelector(".cm-content")?.getAttribute("contenteditable"), "true", "editable content");
+    equal(liveParent.querySelector(".cm-activeLine") !== null, true, "editable active line");
+    const next = ".example { color: blue; }";
+    live.replace(0, live.getText().length, next);
+    equal(live.getText(), next, "css replace");
+    equal(calls, [next], "css onChange");
+    const cssTokens = [...liveParent.querySelectorAll(".cm-line span[class]")].map((span) => span.textContent).join(" ");
+    equal(cssTokens.includes("color"), true, "css token");
+    live.destroy();
+    equal(editorCount(liveParent), 0, "live destroyed");
   });
 
   await checks.run("document entry computes UTF-16-safe spans", () => {

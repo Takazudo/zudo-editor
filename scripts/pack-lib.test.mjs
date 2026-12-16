@@ -17,6 +17,10 @@ async function fixture(mutate = () => {}) {
   const files = {
     "dist/editing.js": "export {};", "dist/editing.d.ts": "export {};",
     "dist/vim.js": "export {};", "dist/vim.d.ts": "export {};",
+    "dist/code.js": 'import { javascript } from "@codemirror/lang-javascript";\nimport { css } from "@codemirror/lang-css";\nimport { tags } from "@lezer/highlight";\nimport { EditorState } from "@codemirror/state";\nimport { theme } from "./code-theme.js";\nexport const createCodeEditor = () => [javascript, css, tags, EditorState, theme];\n',
+    "dist/code.d.ts": 'export type { Extension } from "@codemirror/state";\nexport type { CodeEditorTheme } from "./code-theme.js";\nexport declare function createCodeEditor(): unknown;\n',
+    "dist/code-theme.js": "export const theme = {};\n",
+    "dist/code-theme.d.ts": "export interface CodeEditorTheme { fg: string; }\n",
     "package.json": stagedManifest(source),
     "LICENSE": await readFile(join(packageDirectory, "LICENSE"), "utf8"),
     "README.md": "# readme\n",
@@ -77,7 +81,7 @@ describe("archive inspector", () => {
     });
     expect(errors).toEqual(
       expect.arrayContaining([
-        "manifest must not declare dependencies",
+        "unexpected dependency @takazudo/app-defaults@workspace:*",
         "unexpected privacy flag",
         "peer @codemirror/view@>=6 is not bounded to CodeMirror 6",
         "manifest contains a workspace/link/catalog protocol reference",
@@ -185,6 +189,21 @@ describe("archive inspector", () => {
     expect(errors).toContain("root entry loads optional peer @codemirror/search");
   });
 
+  it("rejects a code dependency in the ordinary graph", async () => {
+    const errors = await errorsFor((files) => {
+      files["dist/index.js"] += 'import "@codemirror/lang-javascript";';
+    });
+    expect(errors).toContain("root entry loads code dependency @codemirror/lang-javascript");
+  });
+
+  it("allows Extension on the code entry and rejects EditorView", async () => {
+    const errors = await errorsFor((files) => {
+      files["dist/code.d.ts"] = 'import type { EditorView } from "@codemirror/view";\nexport declare const view: EditorView;\nexport type { CodeEditorTheme } from "./code-theme.js";\n';
+    });
+    expect(errors).toContain('public declarations reference "@codemirror/view"; the public types must stay engine-free');
+    expect(errors).not.toContain('public declarations reference "@codemirror/state"; the public types must stay engine-free');
+  });
+
   it("keeps public declarations and the document entry engine-free", async () => {
     const errors = await errorsFor((files) => {
       files["dist/index.d.ts"] = 'import type { EditorView } from "@codemirror/view";\nexport declare const view: EditorView;\n';
@@ -204,18 +223,28 @@ describe("staged manifest", () => {
     const source = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
     const staged = stagedManifest(source);
     expect(source.exports["./codemirror"]).toBeUndefined();
-    expect(Object.keys(source.exports)).toEqual([".", "./document", "./editing", "./vim", "./package.json"]);
-    expect(Object.keys(staged.exports)).toEqual([".", "./document", "./editing", "./vim", "./package.json"]);
+    expect(Object.keys(source.exports)).toEqual([".", "./document", "./editing", "./vim", "./code", "./package.json"]);
+    expect(Object.keys(staged.exports)).toEqual([".", "./document", "./editing", "./vim", "./code", "./package.json"]);
     expect(staged).toMatchObject({ private: false, license: "MIT", version: source.version, type: "module" });
     expect(staged.peerDependencies).toEqual(source.peerDependencies);
+    expect(staged.dependencies).toEqual({
+      "@codemirror/lang-javascript": "^6.2.5",
+      "@codemirror/lang-css": "^6.3.1",
+      "@lezer/highlight": "^1.2.5",
+    });
     expect(staged).not.toHaveProperty("devDependencies");
     expect(staged).not.toHaveProperty("scripts");
   });
 
   it("refuses an unbounded source peer range", () => {
-    expect(() => stagedManifest({ name: "x", version: "0.0.0", peerDependencies: { ...peers, "@codemirror/state": ">=6" } })).toThrow(
-      /@codemirror\/state.*caret range within major 6/,
-    );
+    expect(() =>
+      stagedManifest({
+        name: "x",
+        version: "0.0.0",
+        dependencies: source.dependencies,
+        peerDependencies: { ...peers, "@codemirror/state": ">=6" },
+      }),
+    ).toThrow(/@codemirror\/state.*caret range within major 6/);
   });
 });
 it("rejects substituted types and application imports", async () => {
