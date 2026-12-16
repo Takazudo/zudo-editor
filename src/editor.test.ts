@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import { createEditor } from "./index";
 
 const mounted = new Set<ReturnType<typeof createEditor>>();
@@ -316,5 +317,86 @@ describe("pending clipboard permissions", () => {
     pane.content.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
     expect(onPaste).toHaveBeenCalledTimes(1);
     expect(pane.parent.querySelector("textarea")).toBeNull();
+  });
+});
+
+describe("atomic external changes", () => {
+  it("dispatches once, maps untouched positions and preserves local undo and redo", () => {
+    const onSelection = vi.fn();
+    const { editor, onChange } = mount({ text: "A\nbody\nZ", onSelection });
+    editor.setSelection({ anchor: 4, head: 4 });
+    editor.insert("!");
+    const pending = editor.trackRange({ from: 5, to: 5 });
+    const touched = editor.trackRange({ from: 9, to: 9 });
+    editor.setSelection({ anchor: 6, head: 3 });
+    onChange.mockClear();
+    onSelection.mockClear();
+    const updates = vi.spyOn(EditorView.prototype, "update");
+    expect(editor.applyExternalChanges({
+      signal: editor.signal, base: editor.getText(),
+      changes: [{ from: 0, to: 0, insert: "X\n" }, { from: 9, to: 9, insert: "\nY" }],
+    })).toBe("applied");
+    expect(onChange).not.toHaveBeenCalled();
+    const transactions = updates.mock.calls.flatMap(([batch]) => batch).filter((tr) => tr.docChanged);
+    updates.mockRestore();
+    expect(transactions).toHaveLength(1);
+    expect(onSelection.mock.calls).toEqual([[{ anchor: 8, head: 5 }]]);
+    expect(pending.get()).toEqual({ from: 7, to: 7 });
+    expect(touched.get()).toBeNull();
+    expect(editor.getText()).toBe("X\nA\nbo!dy\nZ\nY");
+    expect(editor.undo()).toBe(true);
+    expect(editor.getText()).toBe("X\nA\nbody\nZ\nY");
+    expect(editor.undo()).toBe(false);
+    expect(editor.redo()).toBe(true);
+    expect(editor.getText()).toBe("X\nA\nbo!dy\nZ\nY");
+  });
+
+  it("rejects an invalid second edit before applying the first", () => {
+    const { editor, onChange } = mount({ text: "aa😀aa" });
+    const first = { from: 0, to: 2, insert: "b" };
+    const pending = editor.trackRange({ from: 1, to: 1 });
+    for (const [from, to] of [[1, 2], [2, 3], [4, 2], [4, 7], [4.5, 5]] as const) {
+      expect(() => editor.applyExternalChanges({
+        signal: editor.signal, base: "aa😀aa", changes: [first, { from, to, insert: "" }],
+      })).toThrow(RangeError);
+    }
+    for (const insert of ["\r\n", "\ud800"]) {
+      expect(() => editor.applyExternalChanges({
+        signal: editor.signal, base: "aa😀aa", changes: [first, { from: 4, to: 4, insert }],
+      })).toThrow(RangeError);
+    }
+    expect(editor.getText()).toBe("aa😀aa");
+    expect(pending.get()).toEqual({ from: 1, to: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(editor.undo()).toBe(false);
+  });
+
+  it("uses input order at ties, including before a replacement in a read-only document", () => {
+    const { editor, onChange } = mount({ text: "aaa", readOnly: true });
+    const batch = { signal: editor.signal, base: "aaa" };
+    expect(editor.applyExternalChanges({ ...batch, changes: [] })).toBe("unchanged");
+    expect(editor.applyExternalChanges({ ...batch, changes: [
+      { from: 1, to: 1, insert: "1" }, { from: 1, to: 1, insert: "😀" }, { from: 1, to: 2, insert: "2" },
+    ] })).toBe("applied");
+    expect(editor.getText()).toBe("a1😀2a");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(editor.applyExternalChanges({ ...batch, changes: [] })).toBe("stale");
+  });
+
+  it("leaves composition retries to the caller and rejects cancelled sessions even after switching back", () => {
+    const { editor, content } = mount({ documentId: "a", text: "same" });
+    const batch = { signal: editor.signal, base: "same", changes: [{ from: 0, to: 0, insert: "!" }] };
+    content.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    expect(editor.applyExternalChanges(batch)).toBe("composing");
+    content.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    expect(editor.getText()).toBe("same");
+    editor.switchDocument("b", "same");
+    editor.switchDocument("a", "same");
+    expect(batch.signal.aborted).toBe(true);
+    expect(editor.applyExternalChanges(batch)).toBe("stale");
+    expect(editor.getText()).toBe("same");
+    const signal = editor.signal;
+    editor.destroy();
+    expect(editor.applyExternalChanges({ ...batch, signal })).toBe("stale");
   });
 });

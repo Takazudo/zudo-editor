@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `applyExternalChanges` for atomic edits against one document session and LF base, preserving local undo and untouched ranges.
+
 ## 0.1.3
 
 - Close autocomplete and cancel pending queries on read-only activation, document switches and teardown.

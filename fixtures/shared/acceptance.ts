@@ -124,6 +124,43 @@ export async function sharedAcceptance(checks: Checks): Promise<void> {
     editor.destroy();
   });
 
+  await checks.run("atomic external changes preserve selection, pending upload and history", () => {
+    const parent = host("external-batch");
+    const selections: number[] = [];
+    const { editor, calls } = tracked(parent, "A\nbody\nZ", {
+      onSelection: ({ head }) => selections.push(head),
+    });
+    editor.setSelection({ anchor: 4, head: 4 });
+    editor.insert("!");
+    const upload = editor.trackRange({ from: 5, to: 5 });
+    editor.setSelection({ anchor: 6, head: 3 });
+    selections.length = 0;
+    const batch = { signal: editor.signal, base: editor.getText() };
+    const first = { from: 0, to: 0, insert: "X\n" };
+    let rejected = false;
+    try {
+      editor.applyExternalChanges({ ...batch, changes: [first, { from: 9, to: 10, insert: "" }] });
+    } catch (error) {
+      rejected = error instanceof RangeError;
+    }
+    equal(rejected, true, "reject invalid tail");
+    equal(editor.getText(), batch.base, "no partial edit");
+    equal(editor.applyExternalChanges({
+      ...batch, changes: [first, { from: 9, to: 9, insert: "\nY" }],
+    }), "applied", "one batch");
+    equal(selections, [5], "one selection update");
+    equal(editor.getSelection(), { anchor: 8, head: 5 }, "backward selection");
+    equal(upload.get(), { from: 7, to: 7 }, "pending upload");
+    equal(calls, [batch.base], "only local change");
+    equal(editor.getText(), "X\nA\nbo!dy\nZ\nY", "both inserts");
+    equal(editor.undo(), true, "undo");
+    equal(editor.getText(), "X\nA\nbody\nZ\nY", "both inserts survive");
+    equal(editor.redo(), true, "redo");
+    equal(editor.getText(), "X\nA\nbo!dy\nZ\nY", "local edit restored");
+    editor.destroy();
+    parent.remove();
+  });
+
   await checks.run("external synchronization keeps local undo history", () => {
     const parent = host("history");
     const { editor, calls } = tracked(parent, "abc");

@@ -45,3 +45,23 @@ sidebar_position: 1
 `@takazudo/zudo-editor/editing` から `fencedTokenClasses` を読み込み、`tools: editingTools()` と `tokenClasses: true` を指定します。言語に応じて comment、keyword、type、string、number のクラスが付きます。それ以外の強調されたトークンには `other` を使います。例えば親要素のクラスが `sample` なら、`.sample .zudo-code-number` で数値の色をテーマごとに指定できます。選択中は選択範囲の文字色が優先されます。
 
 読み取り専用に切り替えると、エディターが処理中の貼り付けやファイルの読み込みは中止されます。編集を再開すると新たに転送できます。アプリ側で引き受けた転送はアプリ側で管理してください。
+
+## 複数の外部変更を一括適用する
+
+`applyExternal(text)` は差分を一つの置換として扱うため、離れた変更の間にあるアップロード位置も無効になることがあります。個々の変更が分かる場合は、計算前に同じ時点のセッションと LF の本文を保存して `ExternalBatch` を作ります。
+
+```ts
+const batch = {
+  signal: editor.signal,
+  base: editor.getText(), // "A\nbo!dy\nZ"
+  changes: [
+    { from: 0, to: 0, insert: "X\n" },
+    { from: 9, to: 9, insert: "\nY" },
+  ],
+};
+const result = editor.applyExternalChanges(batch);
+```
+
+範囲はすべて元の本文に対する UTF-16 の半開区間です。重複しないように昇順で指定します。同じ開始位置では、挿入を配列順に並べ、置換を最後に置きます。不正な範囲、サロゲートペアの分割、不正な UTF-16 や CR を含む挿入は変更前に `RangeError` になります。
+
+`applied` は読み取り専用でも一度に適用され、選択範囲と変更に触れない位置を追跡します。`onChange` は発火せず、ローカルの取り消し履歴には追加されません。境界に触れた位置は無効になります。変更が空か空文字の挿入だけなら `unchanged` です。`stale` なら破棄してセッションと本文を再確認します。`composing` なら変換確定後に同じ一式を再試行するか破棄します。自動再試行はありません。

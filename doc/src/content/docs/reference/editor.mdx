@@ -45,3 +45,23 @@ With `diagnostics` enabled, the gutter reserves space. Optional `severity` ranks
 Import `fencedTokenClasses` from `@takazudo/zudo-editor/editing`. Enable `tools: editingTools()` and `tokenClasses: true`. Style the comment, keyword, type, string and number classes supplied by each language. Use `other` for remaining highlighted tokens. For example, use `.sample .zudo-code-number` on a parent with class `sample`. Set colors for each theme. Selected text keeps its configured foreground.
 
 Entering read-only mode cancels pending fallback clipboard and file reads. Restoring write access allows new transfers. Hosts manage transfers they intercept.
+
+## Atomic external edits
+
+Use `applyExternal(text)` for snapshots. It infers one splice, so two distant edits can invalidate a pending upload between them. When the host knows the individual edits, capture the session and LF text together before computing an `ExternalBatch`.
+
+```ts
+const batch = {
+  signal: editor.signal,
+  base: editor.getText(), // "A\nbo!dy\nZ"
+  changes: [
+    { from: 0, to: 0, insert: "X\n" },
+    { from: 9, to: 9, insert: "\nY" },
+  ],
+};
+const result = editor.applyExternalChanges(batch);
+```
+
+Use half-open UTF-16 ranges in the same base. Supply sorted, non-overlapping ranges. At a shared start, insertions run in array order before a replacement. Invalid boundaries, split surrogate pairs, malformed insert text and carriage returns throw `RangeError` before any edit.
+
+`applied` means one silent transaction, even in read-only mode. It maps selection and untouched handles and stays out of local undo. Touching a handle boundary invalidates it. An empty list or only empty insertions returns `unchanged`. On `stale` discard the batch and reconcile the session and text. On `composing` retry the original batch after composition settles or discard it. The editor queues nothing.
