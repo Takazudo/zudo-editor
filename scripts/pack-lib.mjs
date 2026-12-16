@@ -17,7 +17,9 @@ export const repositoryDirectory = realpathSync(packageDirectory);
 export const PUBLIC_ENTRIES = {
   ".": "index",
   "./document": "document",
-  "./editing": "editing", "./vim": "vim",
+  "./editing": "editing",
+  "./vim": "vim",
+  "./code": "code",
 };
 export const PRIVATE_SUBPATHS = ["./codemirror"];
 export const CODEMIRROR_PEERS = [
@@ -27,10 +29,26 @@ export const CODEMIRROR_PEERS = [
   "@codemirror/state",
   "@codemirror/view",
 ];
+// Direct dependencies, not peers: their ranges accept the host's view 6.43 line,
+// so pnpm reuses that installation instead of nesting a second EditorView.
+// A peer would force every Markdown host to declare them. See ADR 2.
+export const CODE_DEPENDENCIES = {
+  "@codemirror/lang-javascript": "^6.2.5",
+  "@codemirror/lang-css": "^6.3.1",
+  "@lezer/highlight": "^1.2.5",
+};
+export const SINGLE_INSTALL_PACKAGES = [
+  ...CODEMIRROR_PEERS,
+  ...Object.keys(CODE_DEPENDENCIES),
+  "@lezer/common",
+];
+const CODE_ENTRY_DECLARATIONS = new Set(["code.d.ts", "code-theme.d.ts"]);
+const CODE_TYPE_SPECIFIER = "@codemirror/state";
 const optionalPeers = ["@codemirror/autocomplete", "@codemirror/language-data", "@codemirror/search", "@replit/codemirror-vim"];
 const PEER_RANGE = /^\^6\.\d+\.\d+$/;
 const STAGED_FILES = new Set([
   "dist/editing.js", "dist/editing.d.ts", "dist/vim.js", "dist/vim.d.ts",
+  "dist/code.js", "dist/code.d.ts", "dist/code-theme.js", "dist/code-theme.d.ts",
   "package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts",
   "dist/document.js", "dist/document.d.ts", "dist/internal/document.js",
   "dist/internal/document.d.ts", "dist/internal/index.js",
@@ -64,8 +82,24 @@ export function run(command, args, { cwd, env = sanitizedEnv(), capture = true }
   });
 }
 
+function codeDependencies(source) {
+  const declared = source.dependencies ?? {};
+  const dependencies = {};
+  for (const [name, range] of Object.entries(CODE_DEPENDENCIES)) {
+    if (declared[name] !== range) {
+      throw new Error(`source dependencies["${name}"] must be ${range} (found ${declared[name] ?? "nothing"})`);
+    }
+    dependencies[name] = range;
+  }
+  for (const name of Object.keys(declared)) {
+    if (!Object.hasOwn(CODE_DEPENDENCIES, name)) throw new Error(`unexpected source dependency ${name}`);
+  }
+  return dependencies;
+}
+
 /** The staged manifest is derived from, and never written back to, the source manifest. */
 export function stagedManifest(source, privateBuild = false) {
+  const dependencies = codeDependencies(source);
   const peerDependencies = {};
   for (const name of [...CODEMIRROR_PEERS, ...optionalPeers]) {
     const range = source.peerDependencies?.[name];
@@ -100,6 +134,7 @@ export function stagedManifest(source, privateBuild = false) {
     types: "./dist/index.d.ts",
     exports,
     files: ["dist", "README.md", "LICENSE"],
+    dependencies,
     peerDependencies,
     peerDependenciesMeta: Object.fromEntries(optionalPeers.map(name => [name, {optional:true}])),
   };
@@ -156,6 +191,7 @@ async function reachableFiles(dist, manifest) {
   const errors = [];
   const files = new Set();
   const external = { js: new Set(), dts: new Set() };
+  const declarationRefs = new Map();
   const queue = [];
   for (const target of Object.values(manifest.exports)) {
     if (typeof target === "string") continue;
@@ -174,6 +210,11 @@ async function reachableFiles(dist, manifest) {
     for (const spec of specifiers(await readFile(path, "utf8"))) {
       if (!spec.startsWith(".")) {
         external[kind].add(spec);
+        if (kind === "dts") {
+          const refs = declarationRefs.get(file) ?? new Set();
+          refs.add(spec);
+          declarationRefs.set(file, refs);
+        }
         continue;
       }
       if (!/\.js$/.test(spec)) {
@@ -188,7 +229,7 @@ async function reachableFiles(dist, manifest) {
       queue.push(kind === "dts" ? resolved.replace(/\.js$/, ".d.ts") : resolved);
     }
   }
-  return { files: [...files].sort(), errors, external };
+  return { files: [...files].sort(), errors, external, declarationRefs };
 }
 
 /** Graph of a single entry's JavaScript, used to prove the document entry is engine-free. */
@@ -238,8 +279,15 @@ export async function inspectPackageDirectory(root, privateBuild = false) {
   }
   if (manifest.private !== expected.private) errors.push("unexpected privacy flag");
   if (manifest.type !== "module") errors.push('manifest type must be "module"');
-  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies", "scripts"]) {
+  for (const field of ["devDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies", "scripts"]) {
     if (manifest[field] && Object.keys(manifest[field]).length) errors.push(`manifest must not declare ${field}`);
+  }
+  const declaredDependencies = manifest.dependencies ?? {};
+  for (const [name, range] of Object.entries(declaredDependencies)) {
+    if (CODE_DEPENDENCIES[name] !== range) errors.push(`unexpected dependency ${name}@${range}`);
+  }
+  for (const name of Object.keys(CODE_DEPENDENCIES)) {
+    if (declaredDependencies[name] !== CODE_DEPENDENCIES[name]) errors.push(`missing code dependency ${name}`);
   }
   const exportKeys = Object.keys(manifest.exports ?? {}).sort();
   const expectedKeys = [...Object.keys(PUBLIC_ENTRIES), "./package.json"].sort();
@@ -294,14 +342,20 @@ export async function inspectPackageDirectory(root, privateBuild = false) {
   }
   for (const spec of graph.external.js) {
     if (WORKSPACE_PACKAGE.test(spec)) errors.push(`JavaScript imports unpublished workspace package "${spec}"`);
-    else if (!peers[spec]) errors.push(`JavaScript imports "${spec}", which is not a declared peer`);
+    else if (!peers[spec] && !Object.hasOwn(CODE_DEPENDENCIES, spec)) {
+      errors.push(`JavaScript imports "${spec}", which is not a declared peer`);
+    }
   }
-  for (const spec of graph.external.dts) {
-    errors.push(`public declarations reference "${spec}"; the public types must stay engine-free`);
+  for (const [file, specs] of graph.declarationRefs) {
+    for (const spec of specs) {
+      if (CODE_ENTRY_DECLARATIONS.has(file) && spec === CODE_TYPE_SPECIFIER) continue;
+      errors.push(`public declarations reference "${spec}"; the public types must stay engine-free`);
+    }
   }
   const ordinary = await entryGraph(join(root, "dist"), "index.js");
   for (const spec of ordinary.bare) {
     if (optionalPeers.includes(spec)) errors.push("root entry loads optional peer " + spec);
+    if (Object.hasOwn(CODE_DEPENDENCIES, spec)) errors.push("root entry loads code dependency " + spec);
   }
   const documentEntry = await entryGraph(join(root, "dist"), "document.js");
   if (documentEntry.bare.length) errors.push(`document entry loads ${documentEntry.bare.join(", ")}; it must stay engine-free`);

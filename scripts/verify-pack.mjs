@@ -18,6 +18,7 @@ import { createServer } from "node:http";
 import { dirname, extname, join, sep } from "node:path";
 import {
   CODEMIRROR_PEERS,
+  SINGLE_INSTALL_PACKAGES,
   createCandidate,
   extractTarball,
   inspectPackageDirectory,
@@ -145,13 +146,13 @@ async function loadFixture(name) {
 function packageDirectoriesInStore(root) {
   const store = join(root, "node_modules/.pnpm");
   return readdir(store).then((entries) =>
-    Object.fromEntries(CODEMIRROR_PEERS.map((name) => [name, entries.filter((entry) => entry.startsWith(`${name.replace("/", "+")}@`))])),
+    Object.fromEntries(SINGLE_INSTALL_PACKAGES.map((name) => [name, entries.filter((entry) => entry.startsWith(`${name.replace("/", "+")}@`))])),
   );
 }
 
 function bundleCopies(moduleIds) {
   const copies = {};
-  for (const name of [...CODEMIRROR_PEERS, "@takazudo/zudo-editor"]) {
+  for (const name of [...SINGLE_INSTALL_PACKAGES, "@takazudo/zudo-editor"]) {
     const marker = `/node_modules/${name}/`;
     copies[name] = [...new Set(moduleIds.filter((id) => id.includes(marker)).map((id) => id.slice(0, id.lastIndexOf(marker) + marker.length)))];
   }

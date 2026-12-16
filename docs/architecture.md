@@ -44,6 +44,18 @@ rule across a whole line. A single external splice conservatively drops
 markers inside its span even when some inner text matches.
 
 Optional entry points register opaque settings with the private adapter.
-No engine object crosses the public API. The archive inspector rejects
-optional imports from the ordinary graph. Chromium also builds a separate
+No engine object crosses the public API, except the `./code` entry, which
+re-exports the `Extension` type from `@codemirror/state` so a host can pass
+extensions into `createCodeEditor`. `EditorView` stays private. That entry
+does not load from the Markdown graph. The archive inspector rejects
+optional imports from the ordinary graph and rejects every other engine
+type in public declarations. Chromium also builds a separate
 synthetic consumer with the packed package and frozen development peers.
+
+`./code` depends on `@codemirror/lang-javascript@^6.2.5`,
+`@codemirror/lang-css@^6.3.1` and `@lezer/highlight@^1.2.5`. Those ranges
+accept the required view, language, state and `@lezer/common` peers,
+including view `^6.43.8` and the 6.43.15 line, so the host keeps one
+installation. Declaring them as peers would make every Markdown host
+install language packages it does not import. The archive still imports
+them as bare specifiers and does not bundle CodeMirror.

@@ -26,7 +26,11 @@ function packageRoot(file, name) {
 
 if (process.env.NODE_PATH) errors.push(`NODE_PATH is set (${process.env.NODE_PATH})`);
 
-for (const [subpath, file] of [["@takazudo/zudo-editor", "dist/index.js"], ["@takazudo/zudo-editor/document", "dist/document.js"]]) {
+for (const [subpath, file] of [
+  ["@takazudo/zudo-editor", "dist/index.js"],
+  ["@takazudo/zudo-editor/document", "dist/document.js"],
+  ["@takazudo/zudo-editor/code", "dist/code.js"],
+]) {
   try {
     const resolved = resolveFile(subpath);
     report.exports[subpath] = resolved;
@@ -70,6 +74,36 @@ for (const name of peers) {
     if (!inside(consumerRoot, root) || inside(consumerRoot, repository)) errors.push(`${name} resolved outside the consumer root: ${consumerRoot}`);
   } catch (error) {
     errors.push(`${name}: ${error.message}`);
+  }
+}
+
+const codeFile = report.exports["@takazudo/zudo-editor/code"];
+if (codeFile && report.peers["@codemirror/view"]) {
+  try {
+    const fromCode = createRequire(codeFile);
+    const packageOf = (resolver, name) => packageRoot(resolver.resolve(name), name);
+    const same = (left, right, label) => {
+      report.codeIdentity = report.codeIdentity ?? {};
+      report.codeIdentity[label] = { left, right };
+      if (left !== right) errors.push(`${label}: the code entry loads ${left} but the peer loads ${right}`);
+    };
+    const viewFromCode = packageOf(fromCode, "@codemirror/view");
+    same(viewFromCode, report.peers["@codemirror/view"].package, "@codemirror/view");
+    const languageRoot = packageOf(fromPackage, "@codemirror/language");
+    const fromLanguage = createRequire(join(languageRoot, "package.json"));
+    const stateRoot = packageOf(fromPackage, "@codemirror/state");
+    const commonRoot = packageOf(fromLanguage, "@lezer/common");
+    same(packageOf(fromCode, "@lezer/highlight"), packageOf(fromLanguage, "@lezer/highlight"), "@lezer/highlight");
+    for (const name of ["@codemirror/lang-javascript", "@codemirror/lang-css"]) {
+      const root = packageOf(fromCode, name);
+      const fromLang = createRequire(join(root, "package.json"));
+      same(packageOf(fromLang, "@codemirror/language"), languageRoot, `${name} language`);
+      same(packageOf(fromLang, "@codemirror/state"), stateRoot, `${name} state`);
+      same(packageOf(fromLang, "@lezer/common"), commonRoot, `${name} @lezer/common`);
+      if (name === "@codemirror/lang-javascript") same(packageOf(fromLang, "@codemirror/view"), viewFromCode, `${name} view`);
+    }
+  } catch (error) {
+    errors.push(`code entry identity: ${error.message}`);
   }
 }
 

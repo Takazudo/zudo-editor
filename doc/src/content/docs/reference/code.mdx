@@ -1,0 +1,24 @@
+---
+title: "TSX and CSS"
+description: "Mount a read-only or editable code view with createCodeEditor."
+sidebar_position: 4
+---
+
+```js
+import { createCodeEditor } from "@takazudo/zudo-editor/code";
+
+const parent = document.body.appendChild(document.createElement("div"));
+const source = createCodeEditor({
+  parent,
+  text: "const title: string = \"Hello\";",
+  language: "tsx",
+  label: "Source",
+});
+source.destroy();
+```
+
+`createCodeEditor` is separate from `createEditor` and does not parse Markdown. `language` is `tsx` or `css`. `editable` defaults to false. `lineNumbers` and `wrap` default to true. Omit `label` to leave `aria-label` unset. An empty string still sets it. Read-only content does not get an extra tabindex. `replace(from, to, insert)` changes an editable document and calls `onChange` with the full text. It does nothing when the view is read-only or after `destroy()`. Calling `destroy()` again is safe.
+
+The default `sgCodeTheme` uses `var(--sg-code-*)`. Pass `theme` to replace that map. `extensions` are CodeMirror `Extension` values appended after the low-precedence theme, so equal-specificity rules win. This entry re-exports that type and does not return `EditorView`. Active line and gutter highlighting run only while `editable` is true. Folding, search and autocomplete are not included.
+
+`@codemirror/lang-javascript`, `@codemirror/lang-css` and `@lezer/highlight` are dependencies of this package. Keep the five editor peers, including `@codemirror/view@^6.43.8`, so those languages share one view, language, state and Lezer installation. Load this module in the browser. Evaluating it does not read the DOM.
