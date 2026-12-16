@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.5
+
 - Add `@takazudo/zudo-editor/code` with `createCodeEditor` for TSX and CSS. The entry re-exports the `Extension` type and keeps `EditorView` private. `@codemirror/lang-javascript`, `@codemirror/lang-css` and `@lezer/highlight` are dependencies so they share the existing `@codemirror/view` peer.
 
 ## 0.1.4
