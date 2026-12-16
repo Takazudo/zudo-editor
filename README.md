@@ -12,12 +12,12 @@ A typed DOM editor for Markdown or plain text. The ESM package
 
 ## Install
 
-Check that `npm view @takazudo/zudo-editor@0.1.3 version` returns `0.1.3`
+Check that `npm view @takazudo/zudo-editor@0.1.4 version` returns `0.1.4`
 after publication. Until then, use the local archive below.
 The registry placeholder `0.0.0-stage` does not contain the editor.
 
 ```sh
-pnpm add @takazudo/zudo-editor@0.1.3 @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
+pnpm add @takazudo/zudo-editor@0.1.4 @codemirror/commands@6.11.2 @codemirror/lang-markdown@6.5.3 @codemirror/language@6.13.1 @codemirror/state@6.7.6 @codemirror/view@6.44.2
 ```
 
 ## Try a local archive

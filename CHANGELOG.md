@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.4
+
 - Add `applyExternalChanges` for atomic edits against one document session and LF base, preserving local undo and untouched ranges.
 
 ## 0.1.3
