@@ -1,0 +1,20 @@
+---
+title: "Playground"
+description: "Edit a sample to see its source update."
+sidebar_position: 5
+hide_sidebar: true
+hide_toc: true
+wide: true
+---
+
+Resetting, switching samples or leaving this page clears your edits and history.
+
+<Playground locale="en" />
+
+## How it works
+
+Press Enter at the end of a Markdown list item to continue it. Use Ctrl+Z to undo and Ctrl+Shift+Z to redo (⌘ on Mac).
+
+The [editor](../reference/editor.mdx) handles editing and history. The host shows the initial text, then mirrors `onChange` as text. Nothing runs or gets saved. Copy writes to your clipboard.
+
+For Markdown and plain text, `configure` changes wrapping, line numbers, read-only mode and theme in place. TSX and CSS use the code entry with fixed settings. The host calls `destroy()` when replacing or removing either editor.

@@ -54,12 +54,13 @@ ${homeExample}`,
     chromeBindingsModule: "./src/chrome-bindings.ts",
     siteTreeNavSecondary: ["changelog"],
     translations: {
-      en: { "nav.recipes": "Recipes" },
+      en: { "nav.playground": "Playground", "nav.recipes": "Recipes" },
       ja: {
         "nav.gettingStarted": "はじめに",
         "nav.guides": "使い方",
         "nav.reference": "API リファレンス",
         "nav.recipes": "実装例",
+        "nav.playground": "プレイグラウンド",
       },
     },
     headerNav: [
@@ -67,6 +68,7 @@ ${homeExample}`,
       { label: "Guides", labelKey: "nav.guides", path: "/docs/guides", categoryMatch: "guides" },
       { label: "Reference", labelKey: "nav.reference", path: "/docs/reference", categoryMatch: "reference" },
       { label: "Recipes", labelKey: "nav.recipes", path: "/docs/recipes", categoryMatch: "recipes" },
+      { label: "Playground", labelKey: "nav.playground", path: "/docs/playground", categoryMatch: "playground" },
       { label: "Changelog", path: "/docs/changelog", categoryMatch: "changelog" },
     ],
     headerRightItems: [

@@ -1,9 +1,11 @@
+import { checkPlayground } from "./playground.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const baseURL = process.env.PREVIEW_URL ?? "http://127.0.0.1:4321";
 const browser = await chromium.launch();
 try {
+  await checkPlayground(browser, baseURL);
   const page = await browser.newPage({ baseURL, permissions: ["clipboard-read", "clipboard-write"] });
   page.setDefaultTimeout(6000);
   const failures = [];
@@ -12,10 +14,10 @@ try {
   });
   page.on("pageerror", error => failures.push(error.message));
   for (const locale of ["", "/ja"]) {
-    const sections = ["getting-started", "guides", "reference", "recipes", "changelog"];
+    const sections = ["getting-started", "guides", "reference", "recipes", "playground", "changelog"];
     const labels = locale
-      ? ["はじめに", "使い方", "API リファレンス", "実装例", "Changelog"]
-      : ["Getting Started", "Guides", "Reference", "Recipes", "Changelog"];
+      ? ["はじめに", "使い方", "API リファレンス", "実装例", "プレイグラウンド", "Changelog"]
+      : ["Getting Started", "Guides", "Reference", "Recipes", "Playground", "Changelog"];
     const docs = locale + "/docs/";
     const header = page.locator("[data-nav-item]");
     const menu = page.getByRole("button", { name: "Open sidebar" });
@@ -35,6 +37,7 @@ try {
         const color = link => link.evaluate(node => getComputedStyle(node).color);
         assert.notEqual(await color(active), await color(page.locator('[data-nav-item]:not([aria-current="page"])').first()));
       }
+      if (section === "playground") return;
       const scope = page.locator(mobile
         ? "header [data-sidebar-scope]" : "[data-sidebar-scope]:not(header *)").first();
       await scope.locator(`a[href="${docs + section}"]`).first().waitFor();
@@ -47,7 +50,7 @@ try {
     await checkLinks(header);
     const grid = page.locator("[data-site-nav]");
     assert.deepEqual(await grid.locator("[data-site-tree-root]").evaluateAll(
-      nodes => nodes.map(node => node.dataset.siteTreeRoot)), sections.slice(0, 4));
+      nodes => nodes.map(node => node.dataset.siteTreeRoot)), sections.slice(0, -1));
     const utility = page.locator("[data-home-secondary-nav]");
     assert.equal(await utility.locator("a").count(), 1);
     assert.equal((await utility.innerText()).trim(), "Changelog");
@@ -85,7 +88,7 @@ try {
     await checkScope("guides");
     await page.getByRole("button", { name: locale ? "メインメニューに戻る" : "Back to main menu" }).click();
     const links = page.locator(`header a[href^="${docs}"]:visible`);
-    await links.nth(4).waitFor();
+    await links.nth(5).waitFor();
     await checkLinks(links);
     await page.screenshot({ animations: "disabled", path: `screenshots/${locale ? "ja" : "en"}-menu.png` });
     await links.last().click();
