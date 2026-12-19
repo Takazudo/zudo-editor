@@ -16,11 +16,15 @@
     "package:production": "zfb-adapter-cloudflare package --mode production && node scripts/check-worker.mjs && cf deploy --prebuilt --mode production --dry-run"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/language": "6.13.1",
+    "@codemirror/language-data": "6.5.2",
+    "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
+    "@replit/codemirror-vim": "6.4.0",
     "@takazudo/zfb": "9.0.3",
     "@takazudo/zfb-adapter-cloudflare": "9.0.3",
     "@takazudo/zfb-md-wasm": "9.0.3",
