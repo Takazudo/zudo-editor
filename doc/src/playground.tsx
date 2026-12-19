@@ -22,22 +22,35 @@ export function Playground({ locale }: { locale: string }) {
         <button type="button" data-reset>{ja ? "リセット" : "Reset"}</button>
         <button type="button" data-copy>{ja ? "コピー" : "Copy text"}</button>
       </div>
-      <div class="pg-row" data-options>
-        <label><input type="checkbox" name="wrap" checked />{ja ? "折り返し" : "Wrap lines"}</label>
-        <label><input type="checkbox" name="lines" checked />{ja ? "行番号" : "Line numbers"}</label>
-        <label><input type="checkbox" name="readonly" />{ja ? "読み取り専用" : "Read-only"}</label>
+      <div data-options>
+        <div class="pg-row pg-actions">
+          <button type="button" data-find>{ja ? "検索" : "Find"}</button>
+          <button type="button" data-undo>{ja ? "取り消す" : "Undo"}</button>
+          <button type="button" data-redo>{ja ? "やり直す" : "Redo"}</button>
+          <label><input type="checkbox" name="vim" />Vim</label>
+        </div>
+        <div class="pg-row pg-settings">
+          <label><input type="checkbox" name="wrap" checked />{ja ? "折り返し" : "Wrap lines"}</label>
+          <label><input type="checkbox" name="lines" checked />{ja ? "行番号" : "Line numbers"}</label>
+          <label><input type="checkbox" name="readonly" />{ja ? "読み取り専用" : "Read-only"}</label>
+        </div>
+        <div class="pg-tip" data-tip />
       </div>
     </div>
     <div class="pg-panes">
       <div data-pane hidden>
-        <div class="pg-heading">{ja ? "エディター" : "Editor"}</div>
+        <div class="pg-heading">
+          {ja ? "エディター" : "Editor"}
+          <span data-mode aria-live="polite" />
+          <span data-save role="status" />
+        </div>
         <div data-editor />
       </div>
       <div>
         <div class="pg-heading">{ja ? "現在のソース" : "Current source"}</div>
         <pre class="pg-source" tabindex={0}>{ja
-          ? "# 月夜の散歩\n\n**持ち物**\n\n- 地図\n- 水筒\n- 小さなライト"
-          : "# Moonlight walk\n\n**Pack list**\n\n- Map\n- Water bottle\n- Pocket torch"}</pre>
+          ? "# 月夜の散歩\n\n**持ち物**\n\n- 地図\n- 水筒\n- 小さなライト\n\n```js\nconst moon = \"満月\";\n```"
+          : "# Moonlight walk\n\n**Pack list**\n\n- Map\n- Water bottle\n- Pocket torch\n\n```js\nconst moon = \"full\";\n```"}</pre>
       </div>
     </div>
     <div class="pg-example" hidden>

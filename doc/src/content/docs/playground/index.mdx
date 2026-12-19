@@ -18,3 +18,17 @@ Press Enter at the end of a Markdown list item to continue it. Use Ctrl+Z to und
 The [editor](../reference/editor.mdx) handles editing and history. The host shows the initial text, then mirrors `onChange` as text. Nothing runs or gets saved. Copy writes to your clipboard.
 
 For Markdown and plain text, `configure` changes wrapping, line numbers, read-only mode and theme in place. TSX and CSS use the code entry with fixed settings. The host calls `destroy()` when replacing or removing either editor.
+
+## Try the editing tools
+
+In Markdown or plain text, choose **Find** and enter a word. Press Enter for the next match and Esc to close. Type `(` at a line end for a matching bracket. Markdown also supports folding and syntax highlighting in fenced blocks. On a blank line, type `<butt` and select the button suggestion.
+
+With **Vim** checked, focus the editor. Press `i` to insert text and Esc to return to normal mode. Press `u` to undo, or type `:w` and press Enter. The host shows the save request locally without writing a file. Read-only mode suspends Vim. Uncheck Vim to restore standard keys without clearing the draft.
+
+The integration example assumes a parent element, initial text and an output element. Supply `onSave` and `onStatus` for Vim. The status callback receives a mode or `null` on detach. Add these optional peers to the [base installation](../getting-started/index.mdx) for both tools.
+
+```sh
+pnpm add @codemirror/autocomplete@6.20.4 @codemirror/language-data@6.5.2 @codemirror/search@6.7.3 @replit/codemirror-vim@6.4.0
+```
+
+For a host with several drafts, see [document switching and external updates](../guides/state.mdx). The [formatting example](../recipes/toolbar.mdx) uses `replace` with a selection to make bold formatting one undo step.
