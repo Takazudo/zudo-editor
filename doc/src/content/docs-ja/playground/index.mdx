@@ -1,0 +1,20 @@
+---
+title: "プレイグラウンド"
+description: "入力するとソースに反映されます。"
+sidebar_position: 5
+hide_sidebar: true
+hide_toc: true
+wide: true
+---
+
+リセット、サンプルの切り替え、ページの移動で編集内容と履歴は消えます。
+
+<Playground locale="ja" />
+
+## 仕組み
+
+Markdown のリストの行末で Enter を押すと次の項目を追加できます。Ctrl+Z で取り消し、Ctrl+Shift+Z でやり直せます（Mac では Ctrl の代わりに ⌘）。
+
+[エディター](../reference/editor.mdx)が編集と履歴を管理します。アプリ側では初期値を表示し、以降は `onChange` で受け取った文字列をそのまま表示します。入力内容は実行も保存もしません。コピー先はクリップボードです。
+
+Markdown とプレーンテキストでは、`configure` で折り返し、行番号、読み取り専用、テーマを変更できます。TSX と CSS はコード用の設定を固定しています。エディターの交換時やページを離れるときには `destroy()` を呼びます。
