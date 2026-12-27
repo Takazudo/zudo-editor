@@ -80,7 +80,7 @@ function main([mode, revision, base, choice, ...extra]) {
   const version = nextVersion(base, choice);
   console.log(mode, head, base, "->", version);
   if (mode === "prepare") {
-    assert.ok(branch && branch !== "main" && !process.env.CI, "use a local topic branch");
+    assert.ok(branch && !["main", "develop"].includes(branch) && !process.env.CI, "use a local topic branch");
     return apply(".", base, version, false);
   }
 
