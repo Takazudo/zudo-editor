@@ -5,6 +5,31 @@ import { dirname, join, relative } from "node:path";
 export const skills = ["l-release", "l-release-audit", "l-release-recover", "l-zudo-bump", "l-deps-bump"];
 const legacy = "l-make-release";
 
+// Accept one simple block-mapping name. Do not guess at YAML escapes,
+// aliases, merge keys, flow mappings or folded names without a YAML parser.
+function declaredName(text, file) {
+  const invalid = "unsupported skill declaration in " + file;
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  assert.equal(lines.shift()?.trimEnd(), "---", invalid);
+  let name;
+  for (const line of lines) {
+    if (line.trimEnd() === "---") {
+      assert(name, invalid);
+      return name;
+    }
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    // Indented content belongs to a preceding top-level field.
+    if (/^ /.test(line)) continue;
+    const field = /^(["']?)([A-Za-z0-9_-]+)\1 *:[ \t]*(.*)$/.exec(line);
+    assert(field, invalid);
+    if (field[2] !== "name") continue;
+    const value = /^(["']?)([A-Za-z0-9_.-]+)\1(?:[ \t]+#.*)?[ \t]*$/.exec(field[3]);
+    assert(value && !name, invalid);
+    name = value[2];
+  }
+  assert.fail(invalid);
+}
+
 export function check(root, write = false) {
   const stat = file => lstatSync(join(root, file), { throwIfNoEntry: false });
   function read(file) {
@@ -18,21 +43,23 @@ export function check(root, write = false) {
   }
   const managed = [...skills, legacy];
   function discover(client, dir) {
-    if (!stat(dir)?.isDirectory()) return;
+    const info = stat(dir);
+    if (!info) return;
+    assert(!info.isSymbolicLink(), "skill symlink " + dir);
+    assert(info.isDirectory(), dir);
     for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
       const file = join(dir, item.name);
+      assert(!item.isSymbolicLink(), "skill symlink " + file);
       if (item.isDirectory()) discover(client, file);
-      if (item.name !== "SKILL.md" || !item.isFile()) continue;
-      const header = read(file).match(/^\uFEFF?---\s*\r?\n([\s\S]*?)^---\s*$/m)?.[1] ?? "";
-      const names = header.matchAll(/^[ \t]*["']?name["']?\s*:\s*["']?([^"'\s#]+)["']?\s*(?:#.*)?$/gm);
-      for (const [, name] of names) {
-        if (!managed.includes(name)) continue;
-        assert(client !== ".codex" && file === join(client, "skills", name, "SKILL.md"),
-          "duplicate skill " + name + " in " + file);
-      }
+      if (item.name !== "SKILL.md") continue;
+      const name = declaredName(read(file), file);
+      if (!managed.includes(name)) continue;
+      assert(client !== ".codex" && file === join(client, "skills", name, "SKILL.md"),
+        "duplicate skill " + name + " in " + file);
     }
   }
   for (const client of [".agents", ".claude", ".codex", ".grok"]) {
+    assert(!stat(client)?.isSymbolicLink(), "skill symlink " + client);
     if (stat(client)?.isDirectory()) discover(client, join(client, "skills"));
   }
   for (const name of managed) {

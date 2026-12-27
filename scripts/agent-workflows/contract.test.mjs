@@ -147,19 +147,59 @@ test("effective settings and workflow routing", () => {
   assert.match(publish, /group: zudo-editor-submission\n  cancel-in-progress: false/);
 });
 
-test("hidden declarations cannot duplicate managed names under any client", t => {
+function skillFixture(t) {
   const root = temporary(t);
   for (const path of [".agents", "AGENTS.md", "CLAUDE.md", "doc/AGENTS.md", "doc/CLAUDE.md"]) {
     cpSync(path, join(root, path), { recursive: true });
   }
   check(root, true);
+  return root;
+}
+
+for (const client of [".codex", ".agents", ".claude", ".grok"]) {
+  for (const kind of ["directory", "file", "loop", "external"]) {
+    test(client + " rejects linked skill " + kind + " before traversal", t => {
+      const root = skillFixture(t);
+      const hidden = join(root, client, "skills/hidden");
+      const source = join(root, ".agents/skills/l-release");
+      const link = kind === "file" ? join(hidden, "SKILL.md") : hidden;
+      mkdirSync(kind === "file" ? hidden : join(root, client, "skills"), { recursive: true });
+      const target = { directory: source, file: join(source, "SKILL.md"),
+        loop: hidden, external: temporary(t) }[kind];
+      symlinkSync(target, link, kind === "file" ? "file" : "dir");
+      for (const write of [false, true]) assert.throws(() => check(root, write), /symlink/);
+    });
+  }
+}
+
+for (const [style, declaration] of Object.entries({
+  escapedKey: '"na\\u006de": l-release',
+  escapedValue: 'name: "l-\\u0072elease"',
+  folded: "name: >-\n  l-release",
+  literal: "name: |-\n  l-release",
+  flow: "{name: l-release, description: hidden}",
+  merge: "<<: {name: l-release}",
+  duplicate: "name: independent\nname: l-release",
+  alias: "value: &id l-release\nname: *id",
+})) {
+  test("reject unsupported skill declaration " + style, t => {
+    const root = skillFixture(t);
+    const hidden = join(root, ".codex/skills/hidden");
+    mkdirSync(hidden, { recursive: true });
+    writeFileSync(join(hidden, "SKILL.md"), "---\n" + declaration + "\n---\n");
+    assert.throws(() => check(root), /declaration|duplicate/);
+  });
+}
+
+test("hidden declarations cannot duplicate managed names under any client", t => {
+  const root = skillFixture(t);
   for (const client of [".codex", ".agents", ".claude", ".grok"]) {
     const dir = join(root, client, "skills/hidden");
     mkdirSync(dir, { recursive: true });
     const path = join(dir, "SKILL.md");
     writeFileSync(path, "---\nname: 'l-release'\n---\n");
     assert.throws(() => check(root), /duplicate/);
-    const unrelated = "---\nname: independent\n---\nname: l-release\n";
+    const unrelated = "---\n# local\n'name': independent # ok\ndescription: >-\n  helper\nmetadata:\n  name: nested\n---\nname: l-release\n";
     writeFileSync(path, unrelated);
     check(root, true);
     assert.equal(read(path), unrelated);
