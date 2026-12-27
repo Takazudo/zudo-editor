@@ -1,3 +1,6 @@
 autoInstallPeers: false
 strictPeerDependencies: true
 linkWorkspacePackages: false
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@takazudo/*'

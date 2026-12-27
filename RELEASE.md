@@ -7,7 +7,7 @@ A public lookup cannot enumerate a private queue.
 ## Authority and setup
 
 A request to release a specific stable version authorizes the shared
-`l-make-release` procedure through direct publication unless the request
+`l-release` (formerly `l-make-release`) procedure through direct publication unless the request
 limits the scope. A status check, rehearsal, PR or push alone never does.
 There is no recurring npm stage approval. Only a manual workflow dispatch
 in publish mode can write. Never publish from a local checkout.
@@ -36,8 +36,8 @@ A filename binding alone does not restrict the Git ref.
    full revision, current base and patch, minor, major or explicit stable
    X.Y.Z. This requires real Unreleased notes. Verify the three-day
    proposal-RUN-ATTEMPT artifact against the logged patch hash and revision.
-   Apply the checked proposal on a fresh topic branch after git apply --check.
-   Alternatively commit the notes on that branch and run
+   Apply only on the frozen release branch after git apply --check and a fresh audit of all included changes.
+   Alternatively commit the notes on the release branch and run
    `node scripts/release-plan.mjs prepare "$(git rev-parse HEAD)" "$base" "$choice"`
    there. Review the manifest, changelog, two fixture locks and guides.
 4. Run pnpm check and open a normal reviewed source PR. Merge under branch
@@ -87,3 +87,54 @@ including propagation delay, stop and reconcile with read-only registry
 queries and the run log. Never retry publication or move latest to repair
 a mismatch. Keep consumers pinned to known-good bytes for rollback and
 prepare a reviewed forward fix at a new version if needed.
+
+## Round ledger and routing after cutover
+
+Start with the status step above, even after interruption. Fetch origin,
+check the default and protections, open and merged release PRs, remote
+release branches, pending runs, known stages and published provenance.
+Use the release PR description as the durable ledger. Before a PR exists,
+reserve the single shared release branch refs/heads/release/editor by
+creating it at current main via GitHub create-ref (create only). On conflict
+read the existing round and hand off to its operator. Never force update,
+race a second dispatch or treat an abandoned reservation as permission.
+If the branch survives a completed round, have its owner retire it first.
+Use one operator per repository and destination, including through sync.
+Record frozen main and develop SHAs, requested scope and owner authorization,
+PR head/base and run IDs, accepted SHA, archive digests, previous and new
+delivery evidence, skipped targets with reasons and sync status separately.
+Use only public evidence in public records.
+
+For an authorized round branch locally at that main SHA, inspect the log
+and diff to the captured develop SHA and merge that exact SHA with
+git merge --no-ff. Stop on extras outside a narrow request, conflicts,
+unknown delivery history or missing develop. Leave later work on develop.
+Push normally to the reservation. Compare against the last verified npm
+provenance revision and last successful actual site deployment separately.
+Skip npm for tooling/site-only work. Main push may still deploy the site.
+Audit before edits and after every amendment. Repair notes and bilingual
+guides here. Use local prepare on this topic for combined changes (a main
+proposal cannot see unmerged notes). Keep the docs consumer on a published
+version until a separate reviewed adoption. Follow the version policy above.
+Open the release PR to main. Require full PR verification including Linux
+rehearsal and documentation validation, approvals and current protections.
+Check actual jobs and steps, never infer success from skipped checks, labels
+or commit markers. Reaudit and renew evidence on every head (including bots)
+or base change. Merge with a merge commit only when authorized.
+
+Reconcile the accepted merge SHA and both main push runs before the
+exact-main procedure above. Use explicit main refs for all dispatches,
+even when develop is the default. For site delivery verify deployment step
+success, all five smoke paths and changed URLs in both languages. A disabled
+or skipped deploy is not delivery. Record a hold if required. After delivery
+open a normal sync PR from accepted main to current develop, preserving
+later commits. Check ancestry and both jobs again. Never publish on sync.
+
+For a read-only cross-check pipe a JSON snapshot to
+`node scripts/agent-workflows/round.mjs`. See the release example in
+scripts/agent-workflows/contract.test.mjs. Use the reviewed head and base,
+actual job and audit outcomes, currentMain and accepted SHA. Mark an npm
+destination absent only after confirming no prior submission or pending
+run and registry absence. Mark unknown on any doubt. A returned destination
+identifies the next candidate for manual verification under the gates above,
+never permission to publish. The helper neither claims a branch nor dispatches.
