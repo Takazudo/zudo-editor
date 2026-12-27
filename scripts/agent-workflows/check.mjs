@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 export const skills = ["l-release", "l-release-audit", "l-release-recover", "l-zudo-bump", "l-deps-bump"];
@@ -16,7 +16,26 @@ export function check(root, write = false) {
     assert(common.trim() && !/@(?:AGENTS|CLAUDE)\.md/i.test(common));
     assert.equal(read(scope + "CLAUDE.md"), "@AGENTS.md\n");
   }
-  for (const name of [...skills, legacy]) {
+  const managed = [...skills, legacy];
+  function discover(client, dir) {
+    if (!stat(dir)?.isDirectory()) return;
+    for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const file = join(dir, item.name);
+      if (item.isDirectory()) discover(client, file);
+      if (item.name !== "SKILL.md" || !item.isFile()) continue;
+      const header = read(file).match(/^\uFEFF?---\s*\r?\n([\s\S]*?)^---\s*$/m)?.[1] ?? "";
+      const names = header.matchAll(/^[ \t]*["']?name["']?\s*:\s*["']?([^"'\s#]+)["']?\s*(?:#.*)?$/gm);
+      for (const [, name] of names) {
+        if (!managed.includes(name)) continue;
+        assert(client !== ".codex" && file === join(client, "skills", name, "SKILL.md"),
+          "duplicate skill " + name + " in " + file);
+      }
+    }
+  }
+  for (const client of [".agents", ".claude", ".codex", ".grok"]) {
+    if (stat(client)?.isDirectory()) discover(client, join(client, "skills"));
+  }
+  for (const name of managed) {
     const target = name === legacy ? "l-release" : name;
     const src = ".agents/skills/" + target + "/SKILL.md";
     for (const part of [".agents", ".agents/skills", dirname(src)]) assert(stat(part)?.isDirectory(), part);

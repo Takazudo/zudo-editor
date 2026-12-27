@@ -35,6 +35,7 @@ export function inventory(root) {
 
 // Only concrete SemVer with an optional range prefix is eligible.
 function parse(value) {
+  assert.equal(typeof value, "string", "invalid dependency spec");
   const match = /^([~^]?)(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\w.-]+))?(?:\+([0-9A-Za-z.-]+))?$/.exec(value);
   if (!match) return;
   const [, prefix, major, minor, patch, suffix, build] = match;
@@ -92,7 +93,11 @@ export function nativeAudit(cwd, execute = spawnSync) {
   try {
     const report = JSON.parse(result.stdout);
     const counts = report.metadata?.vulnerabilities;
-    if (counts && !report.error && !report.code && [0, 1].includes(result.status)) {
+    const valid = counts && typeof counts === "object" && !Array.isArray(counts) &&
+      Object.keys(counts).length > 0 && Object.entries(counts).every(([key, n]) =>
+        ["info", "low", "moderate", "high", "critical", "total"].includes(key) &&
+        Number.isSafeInteger(n) && n >= 0);
+    if (valid && !result.error && !report.error && !report.code && [0, 1].includes(result.status)) {
       const found = Object.values(counts).some(n => n > 0);
       if (found || result.status === 0) return { state: found ? "advisories" : "clean", report };
     }
@@ -113,14 +118,25 @@ export async function run(root, args, { resolve = lookup, audit = nativeAudit, s
   plan.changes = [];
   plan.reports = {};
   const cache = new Map(), writes = new Map();
-  if (composite) for (const dir of plan.roots) plan.reports[dir] = await audit(join(root, dir));
-  for (const file of plan.manifests) {
+  const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+  const manifests = plan.manifests.map(file => {
     const path = join(root, file);
     const raw = readFileSync(path, "utf8");
     const pkg = JSON.parse(raw);
+    const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
+    assert(record(pkg), "invalid dependency manifest " + file);
+    for (const key of sections) {
+      if (!Object.hasOwn(pkg, key)) continue;
+      assert(record(pkg[key]) && Object.entries(pkg[key]).every(([name, value]) =>
+        name.trim() && typeof value === "string"), "invalid dependency section " + file + " " + key);
+    }
+    return { file, path, raw, pkg };
+  });
+  if (composite) for (const dir of plan.roots) plan.reports[dir] = await audit(join(root, dir));
+  for (const { file, path, raw, pkg } of manifests) {
     plan.sources[file] = createHash("sha256").update(raw).digest("hex");
     if (pkg.overrides || pkg.pnpm?.overrides) plan.review.push({ file, kind: "overrides" });
-    for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    for (const section of sections) {
       for (const [name, spec] of Object.entries(pkg[section] ?? {})) {
         const first = name.startsWith("@takazudo/");
         const item = { file, section, name, spec };

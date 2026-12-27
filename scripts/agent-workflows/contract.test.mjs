@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { check, skills } from "./check.mjs";
 import { inventory, nativeAudit, run } from "./resolve-bumps.mjs";
-import { next } from "./round.mjs";
+import { claim, next } from "./round.mjs";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 
 const read = path => readFileSync(path, "utf8");
 function temporary(t) {
@@ -145,42 +147,135 @@ test("effective settings and workflow routing", () => {
   assert.match(publish, /group: zudo-editor-submission\n  cancel-in-progress: false/);
 });
 
-test("frozen release, bot changes, serialization and interrupted delivery", () => {
-  const round = {
-    kind: "release", target: "main", authorized: true, prepared: true,
-    head: "pr", base: "before", frozenDevelop: "included", currentDevelop: "later",
-    evidence: { head: "pr", base: "before", audit: "success", verify: "success",
-      validate: "success", rehearsal: "success" },
-    accepted: "merged", currentMain: "merged", pushVerify: "success", pushValidate: "success",
-    deliveries: ["first", "second"].map(name => ({
-      name, state: "absent", version: "1.0.0", dryRunSha: "merged", digest: "verified",
+test("hidden declarations cannot duplicate managed names under any client", t => {
+  const root = temporary(t);
+  for (const path of [".agents", "AGENTS.md", "CLAUDE.md", "doc/AGENTS.md", "doc/CLAUDE.md"]) {
+    cpSync(path, join(root, path), { recursive: true });
+  }
+  check(root, true);
+  for (const client of [".codex", ".agents", ".claude", ".grok"]) {
+    const dir = join(root, client, "skills/hidden");
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, "SKILL.md");
+    writeFileSync(path, "---\nname: 'l-release'\n---\n");
+    assert.throws(() => check(root), /duplicate/);
+    const unrelated = "---\nname: independent\n---\nname: l-release\n";
+    writeFileSync(path, unrelated);
+    check(root, true);
+    assert.equal(read(path), unrelated);
+  }
+});
+
+test("malformed dependency sections and coerced versions abort before lookup or writes", async t => {
+  const root = fixture(t);
+  const path = join(root, "doc/package.json"), original = read(join(root, "package.json"));
+  for (const value of [{ "@takazudo/a": ["1.0.0"] }, null, [], "bad", { bad: 1 }, { bad: {} }]) {
+    for (const key of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+      const raw = JSON.stringify({ [key]: value });
+      writeFileSync(path, raw);
+      await assert.rejects(run(root, ["--apply", "--review=" + "0".repeat(64)], {
+        resolve() { assert.fail("unexpected resolution"); },
+      }), /invalid dependency/);
+      assert.equal(read(path), raw);
+      assert.equal(read(join(root, "package.json")), original);
+    }
+  }
+});
+
+test("malformed advisory counts never signal clean", () => {
+  for (const vulnerabilities of [{}, [], null, "0", { high: -1 }, { low: 1.2 }, { high: "0" },
+    { high: null }, { bogus: 0 }, { low: 1, critical: false }]) {
+    const stdout = JSON.stringify({ metadata: { vulnerabilities } });
+    assert.equal(nativeAudit(".", () => ({ status: 0, stdout })).state, "error");
+  }
+});
+
+function release() {
+  const frozen = { head: "a".repeat(40), base: "b".repeat(40), frozenDevelop: "c".repeat(40) };
+  const accepted = "d".repeat(40);
+  const destinations = ["first", "second"].map(name => ({ name, version: "1.0.0" }));
+  return {
+    kind: "release", target: "main", authorized: true, prepared: true, ...frozen,
+    currentDevelop: "e".repeat(40),
+    approval: { ...frozen, approved: true, destinations },
+    evidence: { ...frozen, audit: "success", verify: "success", validate: "success", rehearsal: "success" },
+    accepted, merge: { ...frozen, revision: accepted }, currentMain: accepted,
+    pushVerify: "success", pushValidate: "success", pushSha: accepted,
+    deliveries: destinations.map(item => ({
+      ...item, state: "absent", dryRunSha: accepted, digest: "f".repeat(64),
     })),
   };
+}
+
+test("contradictory, omitted or unknown destinations hold the whole round", () => {
+  const round = release();
+  const [first, second] = round.deliveries;
+  for (const deliveries of [[{ ...first, state: "verified" }, first], [first], [],
+    [first, { ...second, state: "unknown" }], [first, { ...second, version: "2.0.0" }],
+    [first, { ...second, name: "" }], [first, null], [first, second, first]]) {
+    assert.equal(next({ ...round, deliveries }), "hold");
+  }
+  round.approval.destinations[1].name = "first";
+  assert.equal(next(round), "hold");
+});
+
+test("every approval, merge and check must match the frozen revision", () => {
+  const round = release();
+  for (const key of ["approval", "evidence", "merge"]) {
+    for (const field of ["head", "base", "frozenDevelop"]) {
+      assert.equal(next({ ...round, [key]: { ...round[key], [field]: "0".repeat(40) } }), "hold");
+    }
+  }
+  for (const approved of [false, null, "yes"]) {
+    assert.equal(next({ ...round, approval: { ...round.approval, approved } }), "hold");
+  }
+  for (const field of ["rehearsal", "verify", "validate", "audit"]) {
+    assert.equal(next({ ...round, evidence: { ...round.evidence, [field]: "skipped" } }), "hold");
+  }
+  for (const field of ["head", "base", "accepted", "pushSha", "currentMain"]) {
+    assert.equal(next({ ...round, [field]: "0".repeat(40) }), "hold");
+  }
+  assert.equal(next({ ...round, approval: undefined }), "hold");
+  assert.equal(next({ ...round, prepared: false }), "hold");
+  const beforeMerge = { ...round, accepted: undefined, merge: undefined };
+  assert.equal(next(beforeMerge), "review merge");
+  assert.equal(next({ ...beforeMerge, head: "1".repeat(40) }), "hold");
+});
+
+test("independent contenders compete for one create-only Git ref", async t => {
+  const cwd = temporary(t);
+  execFileSync("git", ["init", "-q", "--bare", cwd]);
+  const git = (args, input = "") => execFileSync("git", args, { cwd, encoding: "utf8", input }).trim();
+  const tree = git(["mktree"]);
+  const sha = git(["-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+    "commit-tree", tree, "-m", "synthetic base"]);
+  const contender = () => claim({
+    kind: "release", target: "main", authorized: true, base: sha, frozenDevelop: sha, prepared: false,
+  }, async ({ ref, sha }) => {
+    await promisify(execFile)("git", ["update-ref", ref, sha, "0".repeat(40)], { cwd });
+  });
+  const results = await Promise.all([contender(), contender()]);
+  assert.deepEqual(results.sort(), ["claimed", "hold"]);
+  assert.equal(await contender(), "hold");
+  assert.equal(execFileSync("git", ["rev-parse", "refs/heads/release/editor"], { cwd, encoding: "utf8" }).trim(), sha);
+});
+
+test("frozen work and interrupted delivery use independent snapshots", () => {
+  const round = release();
+  assert.deepEqual(next({ ...round, prepared: false, accepted: undefined }), { mergeInto: round.base, include: round.frozenDevelop });
   const writes = [];
   function fakeWriter(snapshot) {
-    const result = next(snapshot);
-    if (result.destination) {
-      snapshot.active = true;
-      writes.push(result.destination);
-    }
+    const result = next(structuredClone(snapshot));
+    if (result.destination) writes.push(result.destination);
     return result;
   }
-  assert.deepEqual(next({ ...round, prepared: false }), { mergeInto: "before", include: "included" });
   for (const kind of ["sync", "feature"]) fakeWriter({ ...round, target: "develop", kind });
-  for (const field of ["rehearsal", "verify", "validate"]) {
-    fakeWriter({ ...round, evidence: { ...round.evidence, [field]: "skipped" } });
-  }
-  fakeWriter({ ...round, head: "bot" });
-  fakeWriter({ ...round, base: "new" });
+  fakeWriter({ ...round, head: "0".repeat(40) });
   fakeWriter(round);
-  assert.equal(fakeWriter(round), "resume existing operator");
-  round.active = false;
-  round.deliveries[0].state = "verified";
-  round.deliveries[1].state = "unknown";
-  assert.equal(fakeWriter(round), "hold");
-  round.deliveries[1].state = "absent";
-  fakeWriter(round);
+  const resumed = release();
+  resumed.deliveries[0].state = "verified";
+  fakeWriter(resumed);
   assert.deepEqual(writes, ["first", "second"]);
-  round.deliveries[1].state = "verified";
-  assert.equal(next({ ...round, active: false }), "sync only");
+  resumed.deliveries[1].state = "verified";
+  assert.equal(next(resumed), "sync only");
 });

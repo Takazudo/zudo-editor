@@ -138,3 +138,18 @@ destination absent only after confirming no prior submission or pending
 run and registry absence. Mark unknown on any doubt. A returned destination
 identifies the next candidate for manual verification under the gates above,
 never permission to publish. The helper neither claims a branch nor dispatches.
+
+Use full Git SHAs throughout. Before preparation only, an authorized operator
+can use the exported claim helper with a create-only GitHub ref adapter
+that throws on conflicts, transport failures or uncertain responses. Stop
+on hold and read the existing reservation. The CLI remains read-only.
+
+For a prepared round capture head, base and frozenDevelop independently in
+both approval and evidence. Require explicit approved=true under the
+existing authorization policy and the complete approved destinations list
+of unique package names and versions. Match deliveries one-to-one, including
+verified and intentionally skipped packages. Never infer absence from a
+missing row. After merge, record the same three SHAs in merge from the
+reviewed PR and ancestry, its accepted revision in merge.revision and the
+actual shared main push check SHA in pushSha. Reject inconsistent records.
+Never relabel old approvals or check results when the PR changes.
