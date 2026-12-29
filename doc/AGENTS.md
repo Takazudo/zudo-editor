@@ -1,7 +1,7 @@
 # Maintaining the editor docs
 
 Keep this private project separate from the editor. From this directory use
-Node 26.13.1 and pnpm 12.26.0 with the nested workspace and lockfile.
+Node 26.15.0 and pnpm 12.26.0 with the nested workspace and lockfile.
 Use Node 24.19.0 at the repository root for editor checks.
 
 ```sh

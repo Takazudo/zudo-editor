@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=26.13.1"
+    "node": ">=26.15.0"
   },
   "scripts": {
     "dev": "zfb dev",
@@ -25,11 +25,11 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
     "@replit/codemirror-vim": "6.4.0",
-    "@takazudo/zfb": "9.0.3",
-    "@takazudo/zfb-adapter-cloudflare": "9.0.3",
-    "@takazudo/zfb-md-wasm": "9.0.3",
-    "@takazudo/zfb-runtime": "9.0.3",
-    "@takazudo/zudo-doc": "17.0.1",
+    "@takazudo/zfb": "10.2.1",
+    "@takazudo/zfb-adapter-cloudflare": "10.2.1",
+    "@takazudo/zfb-md-wasm": "10.2.1",
+    "@takazudo/zfb-runtime": "10.2.1",
+    "@takazudo/zudo-doc": "19.3.1",
     "@takazudo/zudo-editor": "0.1.5",
     "diff": "^8.0.4 || ^9.0.0",
     "minisearch": "^7.2.0",
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "cf": "1.1.0",
-    "html-validate": "^10.0.0",
+    "html-validate": "^11.30.0",
     "pagefind": "^1.4.0",
     "parse5": "^8.0.0",
     "playwright": "1.60.0",
