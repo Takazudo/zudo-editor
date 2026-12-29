@@ -66,7 +66,7 @@ export async function checkPlayground(browser, baseURL) {
     assert(!await overflows());
     await input("wrap").uncheck();
     assert(await overflows());
-    await page.locator("[data-copy]").click();
+    await page.locator(".playground button[data-copy]").click();
     await page.getByText(locale ? "コピーしました" : "Copied", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), raw);
     for (const colorScheme of ["dark", "light"]) {

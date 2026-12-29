@@ -20,7 +20,7 @@ try {
       : ["Getting Started", "Guides", "Reference", "Recipes", "Playground", "Changelog"];
     const docs = locale + "/docs/";
     const header = page.locator("[data-nav-item]");
-    const menu = page.getByRole("button", { name: "Open sidebar" });
+    const menu = page.getByRole("button", { name: locale ? "サイドバーを開く" : "Open sidebar" });
     async function checkLinks(links) {
       assert.deepEqual(await links.allInnerTexts(), labels);
       assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.pathname)),
@@ -84,8 +84,13 @@ try {
 
     await page.setViewportSize({ width: 375, height: 820 });
     await page.goto(docs + "guides/modes/");
-    await menu.click();
+    await menu.focus();
+    await page.keyboard.press("Enter");
     await checkScope("guides");
+    await page.keyboard.press("Escape");
+    await page.locator("button:focus").waitFor();
+    assert(await menu.evaluate(button => button === document.activeElement));
+    await menu.click();
     await page.getByRole("button", { name: locale ? "メインメニューに戻る" : "Back to main menu" }).click();
     const links = page.locator(`header a[href^="${docs}"]:visible`);
     await links.nth(5).waitFor();
@@ -106,6 +111,9 @@ try {
           await page.emulateMedia({ colorScheme });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(300);
+          const github = page.locator('header a[href="https://github.com/Takazudo/zudo-editor"]:visible');
+          const bounds = await github.boundingBox();
+          assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
           const metrics = await page.evaluate(() => {
             const logo = document.querySelector("[data-header-logo]");
             const icon = logo.querySelector("[data-header-brand-icon]");
